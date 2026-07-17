@@ -1,0 +1,8 @@
+.DS_Store
+*.tmp
+*.log
+auth.json
+browser-data/
+.agent-browser/
+__pycache__/
+*.pyc

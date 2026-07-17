@@ -1,0 +1,119 @@
+ 
+ 
+   
+     
+     
+     
+     The OaK Architecture: A Vision of SuperIntelligence from Experience · Oak Lab 
+     
+     
+     
+     
+     
+     
+   
+   
+     
+       Oak Lab 
+
+       
+        <a
+          href="../"
+          aria-label="Oak Lab"
+          class="flex shrink-0 items-center rounded-sm py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+           
+             
+               
+               
+               
+               
+             
+             
+               
+               
+               
+               
+               
+               
+             
+           
+         
+         
+          <a
+            href="../"
+            class="-my-1 cursor-pointer border-0 bg-transparent py-1 text-ink-muted no-underline transition-colors hover:text-accent-orange focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >Research 
+          <a
+            href="../mission.html"
+            class="-my-1 cursor-pointer border-0 bg-transparent py-1 text-ink-muted no-underline transition-colors hover:text-accent-orange focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >Mission 
+         
+       
+
+       
+         
+          <a
+            href="../"
+            class="inline-flex w-fit items-center gap-1 rounded-sm font-sans text-sm tracking-wide text-ink-muted no-underline transition-colors hover:text-accent-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+             
+               
+               
+             
+            Research
+           
+           The OaK Architecture: A Vision of SuperIntelligence from Experience 
+           Richard S. Sutton 
+           2025 
+         
+
+         
+           
+            <iframe
+              class="h-full w-full"
+              src="https://www.youtube.com/embed/gEbbGyNkR2U"
+              title="Rich Sutton, The OaK Architecture: A Vision of SuperIntelligence from Experience - RLC 2025"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            > 
+           
+         
+       
+     
+
+     
+       
+         
+           
+             Oak Lab © 2026 
+             
+             
+               
+                 
+               
+               oaklab_ai 
+             
+             
+               
+                 
+               
+               Oak Lab 
+             
+             
+               
+                 
+                 
+               
+               hi@oaklab.ai 
+             
+           
+         
+         
+       
+     
+      
+      
+   
+ 

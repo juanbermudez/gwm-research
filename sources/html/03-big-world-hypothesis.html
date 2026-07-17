@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#196c3d">
+    <title>The Big World Hypothesis and its Ramifications for Artificial Intelligence · Oak Lab</title>
+    <link rel="alternate" type="application/rss+xml" title="Oak Lab Research" href="/feed.xml">
+    <link rel="icon" type="image/svg+xml" href="../assets/favico.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+  </head>
+  <body class="flex min-h-screen flex-col bg-fixed bg-background bg-radial from-white via-background-mid to-background-deep font-sans text-ink antialiased selection:bg-accent/15 selection:text-ink">
+    <main class="mx-auto w-full max-w-5xl flex-1 px-6 pt-8 pb-8 sm:px-10 sm:pt-10 sm:pb-10 lg:px-12 lg:pt-12 lg:pb-12">
+      <h1 class="sr-only">Oak Lab</h1>
+
+      <header class="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-8 sm:gap-y-4">
+        <a
+          href="../"
+          aria-label="Oak Lab"
+          class="flex shrink-0 items-center rounded-sm py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          <svg class="logo block h-[2.8rem] w-auto aspect-[544/135] contrast-[1.07] saturate-[1.05] md:h-14 lg:h-[4.2rem] text-ink" viewBox="0 0 544.25 135.01" aria-hidden="true" focusable="false">
+            <g class="logo__mark">
+              <path class="logo__part logo__part--stem" fill="currentColor" d="M53.69,0h14.12C78.68,0,87.5,8.82,87.5,19.69v65.79c0,27.33-22.19,49.53-49.53,49.53h-16.23c-12,0-21.74-9.74-21.74-21.74v-59.57C0,24.07,24.06.01,53.69.01h0Z"/>
+              <path class="logo__part logo__part--dot" fill="currentColor" d="M114.99,0h0C126.04,0,135,8.97,135,20.01h0c0,11.03-8.96,19.99-19.99,19.99h0c-11.05,0-20.01-8.97-20.01-20.01h0c0-11.03,8.96-19.99,19.99-19.99h0Z"/>
+              <path class="logo__part logo__part--mid" fill="currentColor" d="M105.75,47.5h0c16.14,0,29.25,13.11,29.25,29.25h0c0,5.93-4.82,10.75-10.75,10.75h-18.5c-5.93,0-10.75-4.82-10.75-10.75v-18.5c0-5.93,4.82-10.75,10.75-10.75Z"/>
+              <path class="logo__part logo__part--base" fill="currentColor" d="M105.79,95h18.43c5.95,0,10.79,4.83,10.79,10.79v9.23c0,11.03-8.95,19.98-19.98,19.98h0c-11.05,0-20.02-8.97-20.02-20.02v-9.19c0-5.95,4.83-10.79,10.79-10.79h0Z"/>
+            </g>
+            <g class="logo__wordmark">
+              <path class="logo__part logo__part--O" fill="currentColor" d="M160.71,65.87c0-23.19,13.62-37.03,34.74-37.03s34.84,13.83,34.84,37.13-13.73,37.13-34.84,37.13-34.74-13.83-34.74-37.23ZM219.05,65.97c0-15.91-8.32-25.06-23.61-25.06s-23.5,9.15-23.5,25.06,8.32,25.06,23.5,25.06,23.61-9.15,23.61-25.06Z"/>
+              <path class="logo__part logo__part--a1" fill="currentColor" d="M239.33,85.42c0-9.78,6.76-16.43,20.49-16.43,8.32,0,14.04,3.74,16.54,7.8h.52v-8.94c0-7.49-5.93-10.82-13.73-10.82-7.18,0-9.67,2.29-11.02,4.68-1.35,2.08-2.18,4.37-5.51,4.37s-5.2-2.08-5.2-5.41c0-9.05,10.5-15.08,22.67-15.08,14.25,0,23.61,5.72,23.61,21.53v22.26l.94,7.59c.42,3.12-2.08,5.93-5.3,5.93-2.7,0-4.89-2.08-5.3-4.78l-.73-6.55h-.52c-2.7,7.07-9.05,11.23-18.72,11.23-10.82,0-18.72-5.62-18.72-17.37h-.02ZM277.29,84.9c0-4.47-6.66-6.76-14.04-6.76s-13.31,1.77-13.31,6.97c0,5.62,5.82,7.28,13.21,7.28s14.14-2.81,14.14-7.49Z"/>
+              <path class="logo__part logo__part--k" fill="currentColor" d="M343.43,93.64c2.91,3.85.52,9.36-4.06,9.36-2.29,0-3.95-.94-5.1-2.5l-18.72-23.3h-3.85v20.49c0,3.02-2.39,5.41-5.41,5.41s-5.41-2.39-5.41-5.41v-63.44c0-3.02,2.39-5.41,5.41-5.41s5.41,2.39,5.41,5.41v37.34l21.42-23.61c1.35-1.56,2.81-2.5,4.89-2.5,4.58,0,6.76,5.2,3.85,8.53l-16.54,17.47,18.1,22.15h0Z"/>
+              <path class="logo__part logo__part--L" fill="currentColor" d="M385.03,101.85c-2.81,0-5.51-2.08-5.51-5.82v-61.36c0-3.64,2.7-5.82,5.51-5.82s5.41,2.08,5.41,5.82v54.91h26.83c3.33,0,5.93,2.81,5.93,6.24s-2.6,6.03-5.93,6.03h-32.24Z"/>
+              <path class="logo__part logo__part--a2" fill="currentColor" d="M429.75,85.42c0-9.78,6.76-16.43,20.49-16.43,8.32,0,14.04,3.74,16.54,7.8h.52v-8.94c0-7.49-5.93-10.82-13.73-10.82-7.18,0-9.67,2.29-11.02,4.68-1.35,2.08-2.18,4.37-5.51,4.37s-5.2-2.08-5.2-5.41c0-9.05,10.5-15.08,22.67-15.08,14.25,0,23.61,5.72,23.61,21.53v22.26l.94,7.59c.42,3.12-2.08,5.93-5.3,5.93-2.7,0-4.89-2.08-5.3-4.78l-.73-6.55h-.52c-2.7,7.07-9.05,11.23-18.72,11.23-10.82,0-18.72-5.62-18.72-17.37h-.02ZM467.71,84.9c0-4.47-6.66-6.76-14.04-6.76s-13.31,1.77-13.31,6.97c0,5.62,5.82,7.28,13.21,7.28s14.14-2.81,14.14-7.49Z"/>
+              <path class="logo__part logo__part--b" fill="currentColor" d="M491.11,97.38l.62-12.38v-50.86c0-3.02,2.39-5.3,5.41-5.3s5.3,2.29,5.3,5.3v11.96c0,5.1-.31,10.3-.83,15.29h.73c2.39-10.19,10.61-15.91,19.76-15.91,11.96,0,22.15,7.28,22.15,28.29s-10.71,29.12-22.15,29.12c-9.36,0-16.95-4.99-19.24-15.7h-.94l-.21,10.61c0,2.91-2.39,5.2-5.41,5.2s-5.3-2.6-5.2-5.62h.01ZM533.44,73.77c0-10.71-5.41-16.33-15.5-16.33-12.38,0-16.12,7.8-16.12,16.85,0,8.42,4.37,16.43,16.43,16.43,10.09,0,15.19-6.45,15.19-16.95Z"/>
+            </g>
+          </svg>
+        </a>
+        <nav id="site-nav" class="flex shrink-0 items-center justify-end gap-4 self-end font-sans text-sm tracking-wide sm:gap-6 sm:self-auto" aria-label="Primary">
+          <a
+            href="../"
+            class="-my-1 cursor-pointer border-0 bg-transparent py-1 text-ink-muted no-underline transition-colors hover:text-accent-orange focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >Research</a>
+          <a
+            href="../mission.html"
+            class="-my-1 cursor-pointer border-0 bg-transparent py-1 text-ink-muted no-underline transition-colors hover:text-accent-orange focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >Mission</a>
+        </nav>
+      </header>
+
+      <article class="mt-12 flex flex-col gap-8 sm:mt-14 lg:mt-16" lang="en">
+        <header class="emphasis-grid emphasis-grid--compact -mx-6 flex flex-col gap-4 px-6 sm:-mx-10 sm:px-10 lg:-mx-12 lg:px-12">
+          <a
+            href="../"
+            class="inline-flex w-fit items-center gap-1 rounded-sm font-sans text-sm tracking-wide text-ink-muted no-underline transition-colors hover:text-accent-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-orange/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            <svg class="h-4 w-7 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H5"/>
+              <path d="M12 19l-7-7 7-7"/>
+            </svg>
+            Research
+          </a>
+          <h1 class="font-serif text-2xl font-medium leading-snug tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl" data-animate data-delay="0">The Big World Hypothesis and its Ramifications for Artificial Intelligence</h1>
+          <p class="font-serif text-lg text-ink-muted sm:text-xl" data-animate data-delay="80">Khurram Javed &amp; Richard&nbsp;S. Sutton</p>
+          <time class="font-sans text-sm tracking-tight text-accent/50 tabular-nums" datetime="2024" data-animate data-delay="160">2024</time>
+        </header>
+
+        <div class="flex flex-col gap-6">
+          <h2 class="font-serif text-2xl font-medium leading-snug tracking-tight text-accent mb-0 scroll-mt-24">The Big World Hypothesis</h2>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl"><em>The big world hypothesis</em> says that in many decision-making problems the agent is orders of magnitude smaller than the environment. It can neither fully perceive the state of the world nor can it represent the value or optimal action for every state. Instead, it must learn to make sound decisions using its limited understanding of the environment. The key research challenge for achieving goals in big worlds is to come up with solution methods that efficiently use the limited resources of the agent.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">An opposing view to the big world hypothesis is that real-world decision-making problems have simple solutions. The agent is not only capable of representing the simple solution but also has additional capacity that can be used to search for the solution more efficiently—it is <em>over-parameterized</em>. The key research challenge for achieving goals with over-parameterized agents is to find solutions that enable optimal decision-making in perpetuity.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">There are many problems that satisfy the big world hypothesis and many that do not. The problem of finding roots of a second-degree polynomial admits a simple solution that always works. Representing the value function of the game of Go for all states does not have a simple solution. The big world hypothesis is more a statement about the class of problems we should care about than a fact about all decision-making problems. It can be made true or false by exercising control over the design of the environment and the agent (<em>e.g.</em>, when developing benchmarks).</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Developing algorithms for big worlds poses unique challenges. The best algorithms for big worlds might prefer fast approximate solutions over slow exact ones. They might learn incorrect simplistic models that are sufficient for achieving the agent's goals over causally correct complex models (<em>e.g.</em>, Newtonian physics as opposed to quantum mechanics). They might forgo knowledge that is not frequently used by the agent to make room for knowledge used more often. Such trade-offs do not exist for over-parameterized agents.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">The big world hypothesis is not a novel proposition. Over the past few years, several independent works have entertained the idea of small-bounded agents learning in large unbounded environments. Sutton (2020) argued that the world is large and complex and an agent cannot learn everything there is to learn exactly. He proposed embracing function approximation for learning values, policies, models, and states. Dong et al. (2022) theoretically studied the performance of a reinforcement learning algorithm without making simplifying assumptions about the environment. Their work shifts the focus from making assumptions about the environment to making assumptions about the capabilities of the agent. Javed et al. (2023) empirically studied the performance of small agents in large environments. They found that approximate algorithms that use less computation can outperform exact algorithms that use more computation in big worlds. Kumar et al. (2023) showed that continual learning is a necessary element of reinforcement learning when the agent is computationally constrained.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Is the big world hypothesis a temporary artifact of the limitations of our current computers? Or would it have relevance even as computational resources grow? I argue that the big world hypothesis is here to stay irrespective of the rate at which computational resources grow.</p>
+
+          <h2 class="font-serif text-2xl font-medium leading-snug tracking-tight text-accent mt-6 mb-0 scroll-mt-24">The Big World Hypothesis and Exponentially Growing Computation</h2>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Historically access to computation has increased exponentially. With continuing growth computers of the future could be sufficiently powerful to solve all problems we care about using over-parameterized agents. I see two problems with this view.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">First, it is not just our agents that are constrained by compute. The sensors used by our agents are also constrained by compute. A rise in computation makes it possible to sense the world with more precision and at a higher frequency. For example, within the last decade the camera sensors in our phones have gone from sensing 640 x 420 pixels at 30 fps—around 7 million pixels per second—to sensing in 4k at 60 fps—around 500 million pixels per second. To put these numbers in perspective, a modern smartphone camera sensor in 2024 can generate more data in a week than that used to train GPT-3 (Brown et al., 2020). Even with these massive increases in the ability to sense the world, our agents are not close to sensing the world at its full scale. I speculate that as computational resources grow so would the appetite to sense the world at higher fidelity, making the decision-making problem more challenging.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">The second problem with waiting for compute to grow is that as compute becomes more readily available, the world itself becomes more complex. From the perspective of an agent, the world consists of everything outside of itself. This includes other equally complex agents and computers. An agent that interacts with multiple other agents of similar capabilities would be unable to model the world exactly regardless of the rate at which computation grows.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">A concrete example of the world getting more complex as computation grows is that of an agent playing the game of Go against an opponent. If the opponent picks moves randomly, then it is fairly simple for the agent to model the environment exactly. The dynamics of the environment can be simulated with a short program. However, if the opponent is more complex, such as an AlphaZero (Silver et al., 2015) agent, then the only way to model the dynamics of the environment correctly is to be able to represent the policy of the large AlphaZero agent accurately.</p>
+          <div class="my-8 rounded-xl border border-ink/10 bg-background-deep/15 p-5 inset-shadow-sm inset-shadow-ink/10 sm:p-6">
+            <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">As computational resources increase so does the complexity of the world. The big world hypothesis is not a temporary artifact of the limitations of our current computers. For many problems, the world will always be much larger than any single agent.</p>
+          </div>
+
+          <h2 class="font-serif text-2xl font-medium leading-snug tracking-tight text-accent mt-6 mb-0 scroll-mt-24">Evidence Consistent with the Big World Hypothesis</h2>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">There is some indirect evidence that the behavior of our learning algorithms on large problems is consistent with the big world hypothesis.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Silver et al. (2017) trained a large neural network to learn the value function for the game of Go. They found that even after extensive training the performance of the system could be improved if the decisions were taken by combining the value function with a planner.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">If the neural network had the capacity to represent the optimal value function of Go, and it had been trained for a sufficiently long time, then decision-time planning should not have improved performance. Perhaps the neural network did not have sufficient capacity to represent the value function correctly for all states and the planner was able to fill in the gaps.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">The second and more direct evidence comes from the work of Brown et al. (2020). They showed a clear trend between the model size and performance of neural networks when fitting large language datasets. They found that the train error and validation error on the dataset could be reduced by increasing the number of parameters in the network. Their findings make little sense if the neural networks were over-parameterized.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Neither of the two papers directly set out to test the big world hypothesis and their results have other explanations. However, they don't contradict it and provide circumstantial evidence for its relevance.</p>
+
+          <h2 class="font-serif text-2xl font-medium leading-snug tracking-tight text-accent mt-6 mb-0 scroll-mt-24">Ramifications of the Big World Hypothesis</h2>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">The big world hypothesis is only worth discussing if accepting it would directly impact how we do research in AI. In the next subsections, I discuss three ways accepting the hypothesis can influence research today.</p>
+          <h3 class="font-serif text-xl font-medium tracking-tight text-accent mt-4 mb-0">Online continual learning for achieving goals in big worlds</h3>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">The need for online continual learning in big worlds is intuitive—if the agent does not have the resources to learn and retain everything important about the world simultaneously, then it can learn aspects that are important for decision-making at the current time and discard them when they are no longer. In the over-parameterized setting, on the other hand, there is no need for online continual learning. Once the agent has found the underlying optimal solution it can use it forever without changing.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Learning things when they are needed and discarding them when they are not is sometimes called <em>tracking</em>. Tracking has been empirically demonstrated to be superior to fixed solutions in partially observable environments by Sutton, Koop, & Silver (2007) and Silver, Sutton, & Müller (2008).</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">A key requirement for tracking to be effective is <em>temporal coherence.</em> Temporal coherence means that parts of the world the agent experiences from one step to the next are correlated. An agent learning online can exploit the temporal coherence to direct its resources to learn about the states of the world that are temporally close at the expense of those that are far away. Tracking can be a powerful solution method in temporally coherent big worlds.</p>
+          <div id="box-1" class="my-8 rounded-xl border border-ink/10 bg-background-deep/15 p-5 inset-shadow-sm inset-shadow-ink/10 sm:p-6">
+            <h3 class="font-serif text-xl font-medium tracking-tight text-accent mt-2 mb-0">Humans extensively rely on tracking in everyday life</h3>
+            <p class="mt-4 font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Humans are continually learning agents. We extensively rely on tracking to achieve our goals. An intuitive example is that of exams. Given the choice between taking exams of different subjects on different days or taking them all on the same day, most of us would pick the former. Intuitively, it feels easier to have to only have to learn and remember the material for one exam at a time. This is exactly the behavior we should expect from a tracking agent in a big world.</p>
+          </div>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">An analogy of a tracking system is the cache used by a CPU. The cache is much smaller than the memory and can only store a small fraction of instructions and data used by a program. However, by retaining the right pieces of information and discarding the least useful ones, a small cache can have a high hit ratio. A high hit ratio is only possible when a program accesses memory predictably, akin to having temporal coherence in big worlds.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">If we are to accept the hypothesis then we have to develop algorithms that can learn online and continually. This is a significant departure from the current practice of training agents offline and then deploying them.</p>
+          <h3 class="font-serif text-xl font-medium tracking-tight text-accent mt-4 mb-0">Need for Computationally Efficient Learning Algorithms</h3>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">In big worlds, increasing the size of the agent can improve performance. This raises an important trade-off between the complexity of the learning algorithm and the size of the agent. A trivial example is the mini-batch size of a deep RL algorithm, such as DQN (Mnih et al., 2015). For a fixed amount of resources, an agent can double the number of parameters by halving the mini-batch size.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Javed, Shah, Sutton, & White (2023) empirically demonstrated that approximate but efficient learning algorithms can outperform computationally expensive exact algorithms in big worlds. In their experiments, they evaluated tiny recurrent networks on the Arcade Learning Environment (Bellemare et al., 2013). They constrained all algorithms to use the same amount of per-step computation and found that a simple algorithm that used less computation was able to outperform a more complex algorithm by repurposing the saved computation to increase the size of the network.</p>
+          <div id="box-3" class="my-8 rounded-xl border border-ink/10 bg-background-deep/15 p-5 inset-shadow-sm inset-shadow-ink/10 sm:p-6">
+            <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Accepting the big world hypothesis means we should actively look for more computationally efficient learning algorithms.</p>
+          </div>
+          <h3 class="font-serif text-xl font-medium tracking-tight text-accent mt-4 mb-0">Benchmarking Algorithms in Big Worlds</h3>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">A common way to evaluate algorithms is to run them on a standardized benchmark. A good benchmark is an accurate proxy for the problem we care about and allows us to do careful experiments. Designing a benchmark for big worlds requires a different approach than designing a benchmark for over-parameterized agents.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">One way to evaluate algorithms for big worlds is to test them on complex environments so that even our largest agents on the latest hardware are not over-parameterized. While this approach has merit, it makes it difficult to do careful and reproducible experiments.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">The alternative is to restrict the computational capabilities of the agents instead of making the environments larger. The primary limitation of restricting agents is that we might miss out on emergent properties of large agents. However, a small agent learning in a non-trivial environment is still a better proxy for learning in big worlds than a large over-parameterized agent learning in the same environment.</p>
+          <div id="box-2" class="my-8 rounded-xl border border-ink/10 bg-background-deep/15 p-5 inset-shadow-sm inset-shadow-ink/10 sm:p-6">
+            <p class="mb-4 font-serif text-lg font-semibold text-accent sm:text-xl">Example: A typical DQN agent for Atari uses orders of magnitude more computation than the environment.</p>
+            <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Arcade learning environment (Bellemare et al., 2013) is a popular benchmark for reinforcement learning. A typical game in the benchmark can run at around 7000 frames per second on a modern CPU core. A DQN agent (Mnih et al., 2014), on the other hand, runs at 300 frames per second on a modern GPU. While it is hard to directly compare different implementations of the agent and the environment running on different hardware, it is clear that the agent uses orders of magnitude more computation than the environment in this case.</p>
+          </div>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">Restricting the computational capabilities of the agents is not trivial. There is no consensus on what aspects of the agents should be restricted. We could restrict the number of operations, the amount of memory, the amount of memory bandwidth, or the amount of energy the agent can use. The choice of constraints can have a significant impact on algorithms that win.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">One option is to match the constraints on the agent with the constraints imposed by current computers. For example, if memory is cheaper than CPU cycles, then we might want to restrict the CPU cycles. Alternatively, if accessing the memory is a bottleneck, then we might want to restrict the memory bandwidth.</p>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">A second option is to limit energy usage. Energy is a universal constraint that can take into account the evolution of hardware over time and can even drive research for designing better hardware for our agents. The downside of using energy as a constraint is that it is difficult to measure. Normally the computer running the agent is also running the environment, an operating system, and other unrelated processes, and isolating the energy used by the agent from background tasks is challenging.</p>
+
+          <h2 class="font-serif text-2xl font-medium leading-snug tracking-tight text-accent mt-6 mb-0 scroll-mt-24">Conclusions</h2>
+          <p class="font-serif text-lg font-normal leading-relaxed tracking-tight text-pretty text-ink-muted sm:text-xl">The big world hypothesis has direct implications on what we choose to study and how we evaluate our algorithms. It is not a temporary artifact of the current limitations of our computers. It is imperative that we develop algorithms that can allow agents to achieve goals in big worlds. This requires developing computationally efficient algorithms for learning continually and rethinking the way we benchmark our algorithms.</p>
+
+          <h2 class="font-serif text-2xl font-medium leading-snug tracking-tight text-accent mt-6 mb-0 scroll-mt-24">References</h2>
+          <ul class="list-none space-y-4 pl-0 font-serif text-sm leading-relaxed text-ink-muted sm:text-base">
+            <li class="pl-0">Brown, T., Mann, B., Ryder, N., Subbiah, M., Kaplan, J. D., Dhariwal, P., ... & Amodei, D. (2020). Language models are few-shot learners. <i>Advances in Neural Information Processing Systems, 33</i>, 1877-1901.</li>
+            <li class="pl-0">Dong, S., Van Roy, B., & Zhou, Z. (2022). Simple agent, complex environment: Efficient reinforcement learning with agent states. <i>Journal of Machine Learning Research, 23(255)</i>, 1-54.</li>
+            <li class="pl-0">Javed, K., Shah, H., Sutton, R. S., & White, M. (2023). Scalable real-time recurrent learning using columnar-constructive networks. <i>Journal of Machine Learning Research, 24</i>, 1-34.</li>
+            <li class="pl-0">Kumar, S., Marklund, H., Rao, A., Zhu, Y., Jeon, H. J., Liu, Y., & Van Roy, B. (2023). Continual learning as computationally constrained reinforcement learning. <i>arXiv preprint arXiv:2307.04345</i>.</li>
+            <li class="pl-0">Mnih, V., Kavukcuoglu, K., Silver, D., Rusu, A. A., Veness, J., Bellemare, M. G., ... & Hassabis, D. (2015). Human-level control through deep reinforcement learning. <i>Nature, 518(7540)</i>, 529-533.</li>
+            <li class="pl-0">Silver, D., Hubert, T., Schrittwieser, J., Antonoglou, I., Lai, M., Guez, A., ... & Hassabis, D. (2017). Mastering chess and shogi by self-play with a general reinforcement learning algorithm. <i>arXiv preprint arXiv:1712.01815</i>.</li>
+            <li class="pl-0">Silver, D., Sutton, R. S., & Müller, M. (2008, July). Sample-based learning and search with permanent and transient memories. In <i>Proceedings of the 25th International Conference on Machine Learning</i> (pp. 968-975).</li>
+            <li class="pl-0">Sutton, R. S. (2020). Rich Sutton, Are You Ready to Fully Embrace Approximation? (June 8, 2020) [Video]. YouTube. <a href="https://www.youtube.com/watch?v=g80wiWvOtvI" class="font-medium text-accent no-underline transition-colors hover:text-accent-orange" target="_blank" rel="noopener noreferrer">Link</a></li>
+            <li class="pl-0">Sutton, R. S., Koop, A., & Silver, D. (2007, June). On the role of tracking in stationary environments. In <i>Proceedings of the 24th International Conference on Machine Learning</i> (pp. 871-878).</li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer id="site-footer" class="mt-auto text-ink/70">
+      <div class="mx-auto w-full max-w-5xl px-6 sm:px-10 lg:px-12">
+        <div class="border-t border-ink/10 py-10">
+          <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+            <p class="text-xs tracking-wide text-ink/60">Oak Lab © 2026</p>
+            <nav aria-label="Footer" class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2 text-sm text-ink/60">
+            <a class="inline-flex items-center gap-1.5 transition-colors hover:text-accent-orange" href="https://x.com/oaklab_ai" target="_blank" rel="noopener noreferrer">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24h-6.659l-5.214-6.817-5.966 6.817H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/>
+              </svg>
+              <span>oaklab_ai</span>
+            </a>
+            <a class="inline-flex items-center gap-1.5 transition-colors hover:text-accent-orange" href="https://www.linkedin.com/company/oak-lab" target="_blank" rel="noopener noreferrer">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+              </svg>
+              <span>Oak Lab</span>
+            </a>
+            <a class="inline-flex items-center gap-1.5 transition-colors hover:text-accent-orange" href="mailto:hi@oaklab.ai">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2"/>
+                <path d="M3 7l9 6 9-6"/>
+              </svg>
+              <span>hi@oaklab.ai</span>
+            </a>
+          </nav>
+        </div>
+        </div>
+      </div>
+    </footer>
+    <script src="../js/site-chrome.js"></script>
+    <script src="../js/page-animations.js"></script>
+  </body>
+</html>

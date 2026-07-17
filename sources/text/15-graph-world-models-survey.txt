@@ -1,0 +1,626 @@
+                                                                                                                                                                                                                                                               1
+
+
+
+
+                                             Graph World Models: Concepts, Taxonomy, and
+                                                          Future Directions
+                                                                         Jiawei Liu, Senqiao Yang, Mingjun Wang, Yu Wang, Bei Yu
+
+                                              Abstract—As one of the mainstream models of artificial intelligence, world models allow agents to learn the representation of the
+                                              environment for efficient prediction and planning. However, classical world models based on flat tensors face several key problems,
+                                              including noise sensitivity, error accumulation and weak reasoning. To address these limitations, many recent studies use graph
+                                              structure to decompose the environment into entity nodes and interactive edges, and model virtual environments in a structured space.
+                                              This paper systematically formalizes and unifies these emerging graph-based works under the concept of graph world models
+                                              (GWMs). To the best of our knowledge, GWMs have not yet been explicitly defined and surveyed as a unified research paradigm.
+                                              Furthermore, we propose a taxonomy based on relational inductive biases (RIB), categorizing GWMs by the specific structural priors
+
+
+
+
+arXiv:2604.27895v1 [cs.AI] 30 Apr 2026
+                                              they inject: (1) spatial RIB for topological abstraction; (2) physical RIB for dynamic simulation; and (3) logical RIB for causal and
+                                              semantic reasoning. For each model category, we outline the key design principles, summarize representative models, and conduct
+                                              comparative analyses. We further discuss open challenges and future directions, including dynamic graph adaptation, probabilistic
+                                              relational dynamics, multi-granularity inductive biases, and the need for dedicated benchmarks and evaluation metrics for GWMs.
+
+                                              Index Terms—Graph World Models, World Models, Relational Inductive Biases, Embodied AI, Graph Representation Learning
+
+                                                                                                                   ✦
+
+
+
+                                         1    I NTRODUCTION                                                                     World Models                                          Graph World Models (This Paper)
+                                                                                                                               (Ha et al., 2018)
+                                                                                                                                                                                    Causal Inference
+                                         As an important branch of artificial intelligence, world mod-                       Environment
+                                                                                                                                                                                                                           if cause → effect
+                                                                                                                                                                                                                             …
+
+                                         els learn the compressed spatio-temporal representation of the                                                                                                        Semantic Protocols
+
+                                                                                                                                                                              Graph as Reasoner (Logical RIB)
+                                         environment [1, 2]. Based on its vision module for perception                                          Action                                                                                  Physical → Logical
+
+                                         and memory module for dynamic prediction, agents can simulate                     M-Model                                                     Interaction Rules
+                                                                                                                            (RNN)                      C-Model
+                                         future states and learn decisions within world models rather than                                            (Controller)                 Entities
+
+                                         directly interacting with the real world. Therefore, world models                  Latent
+                                                                                                                                                                             Graph as Simulator (Physical RIB)
+                                                                                                                                                                                                                                         Spatial → Physical
+                                         show great application potential in the fields of robotics [3],                   Vector (z)
+                                                                                                                                                                                              Waypoints
+                                         autonomous driving [4], and video generation [5].                                   V-Model
+                                                                                                                              (VAE)
+                                              However, there are several limitations of the early world model                                                                                          Reachability
+                                                                                                                                                                             Graph as Connector (Spatial RIB)                           Relational Inductive
+                                         architecture that hinder deployment in complex and high-risk en-                               Observation
+                                                                                                                                                                                         Structured                   Relational
+                                                                                                                                                                                                                                            Bias (RIB)
+                                                                                                                                                                                         Abstraction                  Transition
+                                         vironments. (1) Noise sensitivity: Pixel-level modeling consumes                                                                           Observation                             Action
+                                                                                                                                                                                                    World Model
+                                         a lot of capacity to model non-task-related details such as back-                                                                                               +
+                                                                                                                                                                                                     Controller
+                                         ground noise, making it difficult for the model to capture critical                 Environment                             Environment                                                               Environment
+
+                                         structured features [6, 7, 8]. (2) Error accumulation: In long-
+                                         range virtual simulation, the prediction deviation of each step will          Fig. 1: Comparison of the classical world models (WMs) and the
+                                                                                                                       graph world models (GWMs). (Left) The classical world model
+                                         continue to accumulate over time, causing the prediction trajectory           represents the environment through the unstructured latent vector.
+                                         to deviate rapidly from the real environment. [9, 10, 11]. (3) Weak           (Right) GWMs extend WMs by injecting relational inductive biases
+                                         reasoning: Due to the lack of modeling of object interaction laws,            from spatial, physical, or logical aspects.
+                                         it is difficult for the model to perform effective logical deduction
+                                         and cross-task generalization in complex interaction scenarios.
+                                         [12, 13].                                                                     inject relational inductive biases from spatial, physical, or logical
+                                              To address these limitations, recent work has increasingly em-           aspects, mitigating the above-mentioned critical issues in classical
+                                         ployed structured state representations to enhance world models.              world models.
+                                         However, despite the emergence of this paradigm, the community                    Despite these emerging efforts, existing studies remain scat-
+                                         still lacks a common definition. In this paper, we refer to these             tered across reinforcement learning, robotics, computer vision,
+                                         works as graph world models (GWMs), and formalize GWMs by                     embodied AI, and LLM-based agents. Existing surveys on world
+                                         structurally injecting relational inductive bias (RIB) [14] into the          models, robotic world models, video generation, and embodied
+                                         input environment of the world model. As shown by Figure 1,                   agents provide valuable overviews, but they do not explicitly
+                                         GWM models the environment as a graph G = (V, E), and the                     formalize graph world models as a unified research paradigm cen-
+                                         latent relationship is modelled by edges. In this way, GWM can                tered on graph-structured relational inductive biases. Unlike the
+                                                                                                                       general survey’s taxonomy of world models [4, 15, 16, 17, 18, 19],
+                                         •   Jiawei Liu, Senqiao Yang, Mingjun Wang, Bei Yu are with The Chinese       we propose a three-layer taxonomy that organizes GWMs by the
+                                             University of Hong Kong, Hong Kong, China.
+                                         •   Yu Wang is with Tsinghua University, Beijing, China.
+                                                                                                                       RIBs they inject—spatial, physical, or logical. This taxonomy not
+                                                                                                                                             2
+
+only demonstrates the role of graphs in world models, but is also       2.2   Taxonomy
+relevant to model capabilities and their concerns:                      In GWMs, environment-to-graph structural abstraction can be seen
+• Graph as Connector (Spatial RIB): uses graphs to model reach-         as the process of injecting relational inductive biases into the envi-
+    ability and connectivity.                                           ronment. Different kinds of relationships give the model different
+• Graph as Simulator (Physical RIB): uses graphs to distill com-        capabilities. In this paper, we divide GWMs into three levels
+    plex physics into interaction rules.                                from the perspective of RIB, corresponding to three categories,
+• Graph as Reasoner (Logical RIB): uses graphs to extract seman-        as shown in Figure 2.
+    tic protocols or causal skeletons.                                  First layer: graph as connector. Based on spatial RIB, these
+   Based on this definition and taxonomy, this survey makes three       models focus on describing the reachability relationships and
+contributions:                                                          compressing high-dimensional trajectory data.
+                                                                        Second layer: graph as simulator. Based on physical RIB, these
+1) To the best of our knowledge, this is the first survey to            models focus on analyzing the dynamic laws of the environment
+   explicitly formalize graph world models as a unified research        and refining physical rules into state transitions.
+   paradigm. Our definition provides a mathematical framework           Third layer: graph as reasoner. Based on logical RIB, these
+   that unifies diverse research lines.                                 models focus on abstracting the semantic rules or causality,
+2) This paper introduces a novel taxonomy that categorizes
+                                                                        supporting instruction following and reasoning.
+   GWMs into connector, simulator, and reasoner based on RIBs.
+                                                                        Remark on category boundaries. The proposed taxonomy is not
+   Based on this taxonomy, we conduct thorough research and
+                                                                        intended to be strictly mutually exclusive. Instead, it characterizes
+   comprehensive discussions on relevant papers published in top
+                                                                        GWMs according to their dominant relational inductive bias. In
+   conferences and journals.
+                                                                        practice, some recent models may span multiple categories. For
+3) This article provides promising future directions to advance the
+                                                                        example, a model may use object-centric physical interactions for
+   field of GWMs.
+                                                                        simulation while also maintaining causal factors for reasoning, or
+                                                                        combine spatial scene graphs with semantic protocols for long-
+                                                                        horizon planning. Such overlaps do not weaken the taxonomy;
+2     D EFINITIONS AND TAXONOMY                                         rather, they reveal an emerging trend toward hybrid GWMs that
+2.1    Formal Definitions                                               jointly integrate spatial, physical, and logical relational structures.
+
+As proposed by the original paper [1, 2], a world model (WM)
+                                                                        3     G RAPH AS C ONNECTOR
+is a model that can be trained quickly in an unsupervised manner
+to learn a compressed spatial and temporal representation of the        In the continuous space with pixels as the core, there is not only
+environment, which can be formally defined as follows.                  a large amount of noise, but also a combinative increase in search
+    Definition 1 (World Model). The world model is a triplet            complexity [1, 43]. At the connector level, GWMs construct a
+M = ⟨S, V, M ⟩, where S = Z × H is the latent state space.              spatial topology framework, which mainly solves the problems of
+It operates on observation ot ∈ O and action at ∈ A for each            accessibility in noise-sensitive and long-term scenarios. Specifi-
+timestep t with two modules:                                            cally, these methods abstract the sensing data stream or experience
+                                                                        fragment into nodes representing waypoints or landmarks and
+• Vision Module (V ): zt = V (ot ), mapping the original obser-         edges representing positional relationships. As shown in Figure 3,
+  vation data into a latent feature zt ∈ Z , essentially extracting     connector methods can be divided into two types of paradigms:
+  key information from the original data.                               (i) explicit spatial topology (see Section 3.1), which maps obser-
+• Memory Module (M ): ht+1 = M (zt , at , ht ), where the
+                                                                        vations directly to landmarks and their connections; (ii) implicit
+  hidden state ht ∈ H aggregates historical information. Based          experimental memory (see Section 3.2), which cuts trajectories
+  on the updated hidden state ht+1 , the model predicts the next        into semantic fragments representing memory units.
+  latent feature ẑt+1 ∼ P (zt+1 |ht+1 ) through the probability
+  distribution P (·), which describes the state transition law of the
+                                                                        3.1   Explicit Spatial Topology
+  environment.
+                                                                        Explicit spatial topology approaches are typically based on a
+    At any time step t, (zt , ht ) together constitute the complete     predefined or clearly visible topology in the environment. Early
+state of the internal world. The external controller C will learn the   topological-memory models such as SPTM [6] provide one of
+decision-making strategy π(at |st ) by interacting with the simula-     the earliest examples of using graph-like structures as spatial sub-
+tion scenario generated by M , interacting with the environment as      strates for planning, and can be viewed as foundational instances
+an output interface for the agent.                                      of connector-style GWMs. The SPTM model [6] employs a semi-
+    Definition 2 (Graph World Model). The graph world model             parametric topological structure consisting of two parts: a location
+(GWM) is an extension of the classic world model. Its core is to        graph with no static parameters and a learnable retrieval network.
+represent the environment as a graph structure Gt = (Vt , Et ) ∈ G ,    By calculating the similarity between the new observations and
+where Vt is a node set and Et is an edge set. Correspondingly, it       the data in the graph, the agent can plan the path based on the
+includes two core operations:                                           existing routing points in an unfamiliar environment. Further,
+• Structural Abstraction (ψ ): Gt = ψ(ot ), constructing graphs         the SoRB method [49] completely replaces the replay buffer in
+  from the original observation data ot or latent state st at a         reinforcement learning (RL) with a graph structure. Each edge of
+  specific initial time t = tinit .                                     the graph contains its weight, representing the policy difference
+• Relational Transition (TG ): Gt+1 = TG (Gt , at , ht ), modelling     between either state. However, once the replay-buffer coverage
+  the dynamic change process of the graph structure and attributes      is low or the calculation difference is inaccurate, it will lead to
+  at subsequent time t ≥ tinit .                                        some edges missing or wrong weights, which will lead to path
+                                                                                                                                                        3
+
+                                                                          SPTM [6], SoRB [49], POINT [8], L3P [7], PPGS [50], RGL [51],
+                                    Explicit Spatial Topology          Dreamwalker [52], OVER-NAV [53], AnyHome [54], ConceptGraphs [55],
+                      Graph as                                                 Open3DSG [56], CityNavAgent [57], OSU-3DSG [58]
+                      Connector
+                                  Implicit Experiential Memory          WGD [43], CSTIG [44], VMG [45], GBMR [46], RLF [47], G4RL [48]
+
+
+
+
+  Graph World Model
+                                                                     G-SWM [35], C-SWM [9], CWM [36], VGPL [10], GATSBI [37], 3D-
+                                    Object-centric Interaction
+                                                                  OES [38], CEE-US [39], ROCA [40], FACTS [11], FIOC-WM [41], Dyn-O [42]
+                      Graph as
+                      Simulator
+                                   System-centric Interaction                        VDFD [32], RoboPack [33], HD-VPD [34]
+
+                                                                               Worldformer [23], S3 [24], COKE [12], FPWC [25],
+                                  Normative Semantic Protocols             DAVIS [26], AriGraph [27], OpenFunGraph [28], SWMPO [29],
+                      Graph as                                                    GWM [13], Polanyi [30], YuLan-OneSim [31]
+                      Reasoner
+                                   Invariant Causal Skeletons                   FANS-RL [20], VCD [21], FACTS [11], CCSA [22]
+
+Fig. 2: Taxonomy and representative papers on GWMs. Each work is placed according to its dominant relational inductive bias, while some
+recent models may naturally span multiple categories.
+
+
+search failure or poor path. To improve the robustness of the                                  Layer 1: Graph as Connector
+model, the POINT model [8] uses omnidirectional observations
+and spherical convolution that is not affected by rotation to                 Explicit Spatial Topology           Implicit Experiential Memory
+determine whether the target position can be reached from the
+                                                                                 Sensory Observations                  Continuous Experience
+current position, incorporating data augmentation and contrastive
+learning strategies.
+                                                                                                                         Spatiotemporal Trajectory
+    To improve search efficiency while ensuring graph coverage,                View Images    GPS Coordinates
+                                                                                                                                                 Time
+many subsequent studies have explored the automatic construc-
+tion method of graph structure. For example, the L3P model
+                                                                                Sparsification & Pruning            Spatiotemporal Segmentation
+[7] clusters the hidden space data of the model, identifies im-
+plicit landmarks representing key locations, and then eliminates
+redundant nodes. It should be noted that such landmarks are
+neither directly observable geometric features in images nor
+                                                                                                Filtering                        Slicing
+semantic information extracted from empirical fragments, but
+key anchors constrained by reachability. In this way, L3P can
+obtain a sparse set of landmarks, thereby narrowing the scope
+                                                                                Geometric Reachability                  Experience Trajectory
+of subsequent graph searches. In addition, the PPGS method [50]
+constructs a state transition graph based on the extended scheme
+                                                                                                                   Episode 1    Episode 2   Episode 3
+of autoregressive forward dynamics, and can also identify the
+repeated states that occur in the search process and cut off the             Landmarks        Navigable Paths
+loop, effectively improving the efficiency and flexibility of the
+planning process. In the face of the ever-changing environment,
+                                                                         Fig. 3: Illustration of graph as connector. (Left) Explicit Spatial
+the RGL model [51] dynamically adds and deletes nodes in                 Topology. (Right) Implicit Experiential Memory.
+the graph, ensuring that the reachable relationships within the
+graph are always accurate. For long-distance planning tasks, the
+Dreamwalker model [52] organizes the observation data into an
+environment graph and simulates unobserved scenes with the help
+of a scene generator to assist in completing the planning process
+based on Monte Carlo tree search. In order to enable the model           to exploring the elements present in the environment. Instead of
+to understand visual information and language instructions at the        just modelling location, this approach breaks down the environ-
+same time, the OVER-NAV method [53] integrates subgraphs                 ment into discrete entities, providing richer information about
+from the agent’s perspective into the navigation strategy, realizing     the agent’s interaction with its surroundings. For example, the
+iterative navigation that integrates visual perception and language      ConceptGraphs model [55] is built on a 2D foundation model
+understanding. The AnyHome model [54] uses large language                and further expanded into a 3D scene representation, capable
+models (LLMs) to generate bubble diagrams of graph structures,           of recognizing any object in the scene. By taking each object
+which are used as spatial constraints for scene generation tasks.        as a node and giving each node rich semantic properties, the
+For city-scale environments, the CityNavAgent model [57] uses            model enables the robot to form a more structured perception
+a scoring mechanism based on comparison language-image pre-              of the environment. Similarly, the Open3DSG method [56] can
+training (CLIP) and three-dimensional non-maxima suppression             directly infer the correlation between objects from the point
+(3D-NMS) to simplify subgraphs in large-scale spatial structures,        cloud data without annotating in advance. Finally, the OSU-3DSG
+which significantly improves the planning efficiency in such sce-        model [58] introduces the retrieval-augmented inference process
+narios.                                                                  to maintain a scene graph vector database, so that more complex
+    While the above approaches focus on accessible locations in          multimodal reasoning and task planning can be completed in a
+the environment, there is a parallel study that shifts the focus         real unstructured environment.
+                                                                                                                                             4
+
+3.2   Implicit Experiential Memory                                       of spatio-temporal variation into a structured interaction model,
+The core idea of implicit experiential memory is to integrate            thereby reducing the risk of error accumulation. When faced with
+non-predefined, semantically organized experience fragments into         a new scene configuration, the model only needs to apply these
+the spatial framework, so that intelligent systems can reuse the         interaction rules to the new graph structure to realize the migration
+experience in past trajectories [43, 45]. For example, the WGD           of dynamic modes [9, 34, 40]. As shown in Figure 4, there are two
+model [43] first identifies the key states in the trajectory and         subcategories: object-oriented interactions (see Section 4.1) and
+then learns to obtain a world graph that is not related to the           system-oriented interactions (see Section 4.2).
+specific task. Then, the structural connectivity and traversability
+of this graph can be used to accelerate the subsequent hierarchical
+reinforcement learning process. The CSTIG method [44] adopts
+                                                                         4.1   Object-centric Interaction
+the idea of information geometry for trajectory segmentation.
+As the sensor collects trajectory data, the model continuously           The object-centric interaction methods are mainly used to model
+calculates the Fisher information distance to measure the degree         the physical interaction behavior between a small number of
+of difference between the data. When this distance exceeds the set       discrete entities. By decomposing observations into independent
+threshold, a new track fragment (i.e., a new node) is generated.         entities, these methods reduce pixel-level noise. Object-centric
+In addition, if the prediction error of the model increases sharply,     models such as C-SWM and G-SWM are foundational examples
+the trajectory segmentation operation will also be triggered. In this    of simulator-style GWMs, as they explicitly use structured object
+way, a graph can be constructed at the coarse-grained abstraction        representations and relational transition functions to model physi-
+level of the state without fixed parameters.                             cal dynamics. Specifically, the C-SWM model [9] uses contrastive
+     In recent years, a number of studies have emerged focusing on       learning to identify implicit objects in the environment and models
+extracting more valuable information from these segmented data.          the state transition process with the help of GNNs, eliminating the
+The VMG model [45] transforms offline experience into directed           need to reconstruct pixels throughout the process. In addition, the
+metric chains. It also adds an action translator to transform abstract   G-SWM model [35] performs messaging on the object graph to
+actions into concrete actions that agents can perform in a real envi-    simulate entity interaction and occlusion phenomena, and intro-
+ronment. By performing value calculations on this graph, control         duces explicit implicit state variables to capture multimodal un-
+problems characterized by long-distance and sparse rewards can           certainty and environment-specific behaviour patterns. The CWM
+be transformed into short-distance planning tasks on metric chains.      model [36] incorporates an unsupervised denoising mechanism
+The GBMR method stores the experience in the state-action graph          that can infer hidden physical factors and thus support counter-
+memory module and generates candidate paths by combining                 factual predictions. Similarly, the VGPL model [10] introduces
+trajectory fragments between key nodes, which are used to update         an intermediate particle representation layer that maps visual
+value information. Such candidate paths do not introduce new             observation data to particle position and grouping information.
+states, but only transfer value between existing nodes. Therefore,       Under the constraints of prior knowledge from dynamics, the
+even if a specific path is never actually walked, the agent can          model can not only adapt to unknown physical properties, but
+still navigate along that path. The RLF model [47] uses graph            also make the long-term prediction results more stable.
+neural networks (GNNs) to learn the long-term changes of the
+                                                                             Subsequent research focuses on improving the robustness of
+environment from stored memory fragments, resulting in stronger
+                                                                         the simulator and the efficiency of data utilization. In order to
+long-term prediction capabilities. Finally, the G4RL model [48]
+                                                                         reduce the computational overhead, the GATSBI model [37] clips
+models the spatial topology representation of sub-targets in a
+                                                                         the graph structure with the help of the k nearest neighbor algo-
+graph encoder-decoder architecture. When the agent encounters
+                                                                         rithm. In order to ensure spatial consistency, the 3D-OES model
+new or unexplored states, the model can map these states to the
+                                                                         [38] migrates the relational reasoning process to the 3D voxel
+learned sub-target space and score them by distance.
+                                                                         space, and the model can still perform the motion prediction task
+                                                                         stably even if the perspective changes. The CEE-US model [39]
+3.3   Discussion
+                                                                         also introduces an active exploration mechanism, which uses the
+The core of connector methods is to inject spatial RIB into the          prediction bias generated by GNNs as intrinsic reward signals to
+topological framework, and then replace the point-by-point search        guide agents to explore areas with high uncertainty. In this way, the
+in continuous space with a simpler graph retrieval operation.            agent can autonomously discover complex dynamic patterns in the
+However, there is a significant flaw in this method: the number          environment, thereby directly supporting zero-shot manipulation
+of nodes and edges in the graph usually increases almost linearly        tasks.
+with the increase of exploration time, which puts great pressure
+                                                                             Recent research progress has focused on finer deconstruction
+on memory and storage resources. Although some methods [7, 50]
+                                                                         of object properties and model improvements for complex envi-
+can alleviate the expansion of the graph scale, how to deal with
+                                                                         ronments. The ROCA model [40] uses pre-trained object represen-
+the scene of frequent changes in the connection is still an urgent
+                                                                         tation to construct a graph structure, and embeds the world model
+problem to be solved.
+                                                                         directly into the evaluation network to achieve value estimation,
+                                                                         which significantly improves the sample utilization efficiency.
+4     G RAPH AS S IMULATOR                                               The FIOC-WM model [41] deconstructs the representation at the
+At the simulator level, methods focus on modeling physical               object and attribute levels, and uses the inverse dynamic model to
+interactions such as collisions and friction to predict how these        extract the key features related to interaction behavior. To solve the
+entities interact over time. The core goal of these methods is to        visual interference problem in complex and chaotic environments,
+inject physical RIB, which means that they do not try to retain          the Dyn-O model [42] distinguishes static and dynamic features,
+fine motion information at the pixel level, but distill the laws         and uses Mamba to improve generalization.
+                                                                                                                                                                                       5
+
+
+                                      Layer 2: Graph as Simulator                                                                      Layer 3: Graph as Reasoner
+
+        Object-centric Interaction                              System-centric Interaction                   Normative Semantic Protocols               Invariant Causal Skeletons
+
+                Micro Environment                                     Macro Environment                           Context & Instructions                     Noisy Observations
+
+
+
+
+                      Decomposition                                        Modularization                                Node Parsing                         Causal Discovery
+                                                               Internal Intentions     External Forces
+                                                                                                                                         Thought
+                                                                                                                                                        A            B       1 0 1 0
+                                                                                                                                         Emotion
+                                                                                                                                                                             0 1 0 0
+                                                                                                                                                                             1 0 1 0
+       Attributes         Attributes         Attributes
+      • Mass : 𝑚𝑚1       • Mass : 𝑚𝑚2       • Mass : 𝑚𝑚3
+      • Velocity : 𝑣𝑣1
+      •…
+                         • Velocity : 𝑣𝑣2
+                         •…
+                                            • Velocity : 𝑣𝑣3
+                                            •…
+                                                                                                                                         Action         C            D       0 0 0 0
+
+
+
+                Pairwise Interaction                                Local-Global Interaction                             Cognitive Graph                        Causal Graph
+                              𝑣𝑣1                                                    Global System             Thought                     Emotion
+                                                                                                                                                         A                        D
+                                                                                       Properties
+                                                                                                                                                                         B
+                𝑣𝑣2                         𝑣𝑣3                                            Local
+                                                                                                                              Action
+                                                                                                                                                          Causal
+                                                                                          Dynamics                                                                                C
+                                                                                                                                                        Dependency
+
+
+
+Fig. 4: Illustration of graph as simulator. (Left) Object-centric Inter-                                 Fig. 5: Illustration of graph as reasoner. (Left) Normative semantic
+action. (Right) System-centric Interaction.                                                              protocols. (Right) Invariant causal skeletons.
+
+
+4.2        System-centric Interaction                                                                    ability to model stochastic dynamic processes in the real physical
+                                                                                                         world.
+Unlike object-centric approaches, system-centric interaction ap-
+proaches target complex interconnected environments, such as
+multi-agent collaboration and large-scale dynamic simulation.
+                                                                                                         5     G RAPH AS R EASONER
+In such scenarios, models need to effectively separate the au-                                           Although the simulator method takes into account the laws of
+tonomous intention of the agent from the external interference                                           physics, its reasoning ability is still unstable and lacks an under-
+in the environment, and puts forward high requirements for the                                           standing of the mental world [18]. At the reasoner level, the core
+scalability of modular design.                                                                           goal of the model is to inject logical RIB, that is, to transform the
+    As an early research in this direction, the VDFD model                                               dynamic patterns of the environment into stable logical structures.
+[32] designs parallel action condition branches and non-action                                           At this level, nodes V represent various cognitive concepts or
+branches, which can accurately distinguish the agent’s au-                                               causal factors, while edges E carry the meaning of semantic con-
+tonomous intention and the action of external environmental                                              straints or causal associations. As shown in Figure 5, the research
+forces such as water flow in multi-agent collaboration tasks.                                            content in this field can be divided into two main directions: one is
+Recent studies have further expanded the scale of simulation and                                         the normative semantic protocols (see Section 5.1), which defines
+strengthened the fusion ability of multimodal information. The                                           a structured framework for reasoning. The second is the invariant
+RoboPack model [33] uses particle graphs to dynamically model                                            causal skeletons (see Section 5.2), which is to deduce causality
+robot interaction tasks in real scenarios, and completes physical                                        through observational data.
+parameter estimation with historical data from haptic interactions.
+This method greatly improves the accuracy of long-term prediction                                        5.1     Normative Semantic Protocols
+and optimizes the performance of the model predictive control                                            These methods aim to build structured semantic protocols or cog-
+system. In the field of dynamic simulation, the HD-VPD model                                             nitive models to support collaboration, task execution, and high-
+[34] proposes an architecture that stacks the global attention                                           level reasoning among agents. Early works mainly use knowledge
+mechanism with the local GNN layer alternately. This design can                                          graphs or memory graphs to maintain structured internal states
+process more than 100,000 implicit particles in real time, enabling                                      in textual and interactive environments. For example, World-
+high-fidelity simulation of complex materials.                                                           former [23] models textual environments with knowledge graphs
+                                                                                                         and predicts graph transitions across states, while AriGraph [27]
+                                                                                                         integrates semantic and episodic memories into a unified memory
+4.3        Discussion
+                                                                                                         graph for LLM-based agents.
+The core of the simulator method is to inject physical RIB into an                                           Recent studies further extend this idea to social simulation
+interaction model. The evolution of simulation technology from                                           and cognitive modeling, where LLMs are often used as semantic
+object-oriented to system-oriented reflects the increasing research                                      parsers, decision modules, or protocol generators. At the macro-
+attention to system-level co-evolution, and its research scope                                           scopic level, S3 [24] and YuLan-OneSim [31] construct large-scale
+covers multiple directions such as multi-agent intention modeling                                        agent-oriented social simulators based on social or interaction
+and haptic feedback fusion. However, the current mainstream                                              graphs. At the microscopic level, COKE [12] represents theory-
+model architecture is still a deterministic model, which limits its                                      of-mind reasoning as a cognitive graph, Polanyi [30] incorporates
+                                                                                                                                             6
+
+moral and normative knowledge into structured world representa-         6     C HALLENGES AND F UTURE D IRECTIONS
+tions, and SWMPO [29] learns symbolic protocols for structured
+                                                                        6.1   Dynamic and Lifetime Topological Plasticity
+reasoning across different physical modes.
+    More recently, graph-based semantic protocols have been             Existing connector approaches tend to build static or slowly
+applied to planning, persistent memory, functional scene under-         expanding topological frameworks [6, 7]. However, the real-
+standing, and multimodal world modeling. FPWC [25] represents           world environment is non-stationary: the navigation path may be
+the world as a text-driven directed graph for code-based device         temporarily blocked by dynamic obstacles, and the scene may
+control, DAVIS [26] builds spatio-temporal knowledge graphs             also undergo permanent structural changes [45, 57]. The current
+as persistent memory for robust decision-making, and Open-              GWM lacks a mechanism to forget or correct wrong edges, and
+FunGraph [28] constructs open-vocabulary functional 3D scene            once its internal structure does not match reality, the planning
+graphs for physical interaction understanding. Finally, GWM [13]        is easy to fail. To solve the above problems, future research
+moves toward multimodal graph foundation models by integrat-            can explore topological plasticity, so that the graph structure can
+ing action nodes, task logic, and environment dynamics through          be adjusted online according to the inconsistency between the
+graph-based message passing.                                            perceptual information and the graph. To improve accuracy in the
+                                                                        lifelong learning process, it is necessary to transition from a static,
+5.2 Invariant Causal Skeletons                                          distance-driven cropping method to a dynamic graph.
+The invariant causal skeleton is extracted from noisy observation
+data by hidden space causal discovery technology. The core goal
+                                                                        6.2   Support for Probabilistic Dynamic Modelling
+of this approach is to uncover the causal mechanisms that remain
+stable in different environments or intervention scenarios. This        At present, most simulators use the deterministic state transition
+mechanism is often presented as a directed acyclic graph (DAG)          method. This means that given the current state and action, only a
+or a set of modular causal components. By stripping away false          single future graph structure is predicted. This modelling method
+associations and preserving real causal relationships, such models      cannot adequately characterize high-entropy dynamic processes
+can achieve robust counterfactual reasoning.                            in the real world such as liquid spills and crowd disorder dis-
+    For example, the FANS-RL model [20] models unobserved               turbances [34], and may lead to overconfident decision-making
+non-stationary properties in the environment as implicit factors        behavior in safety-critical areas such as autonomous driving. To
+that change over time, and learns the causal structure and repre-       address this issue, future research can incorporate graph diffusion
+sentation of such variables under the framework of decomposed           models or variational priors into transfer models, enabling GWMs
+Markov decision processes (MDPs). The VCD model combines                to generate and score multiple plausible future hypotheses. The
+variational reasoning with differentiable causal discovery tech-        incorporation of multi-hypothetical inference gives the planning
+nology, which can simultaneously construct binary hidden space          process more credibility while also providing the model with the
+causal graphs and identify hidden variables. Under the premise          necessary buffer to deal with the performance degradation that is
+that the soft intervention hypothesis is true, the model can realize    often caused by distribution shifts in real-world deployments.
+the reuse of causal mechanisms in different environments. The
+FACTS model [11] is a decomposed state-space world model,
+                                                                        6.3   Mitigating Biases and Logical Hallucinations
+which introduces a memory-input routing strategy based on an
+attention mechanism to correlate and match input features with          When LLMs are introduced at the reasoner level, logical hal-
+implicit factors. At the same time, the model is also equipped with     lucinations are prone to occur. Studies related to CityGPT [59]
+a selective historical compression strategy, which enables FACTS        and AgentMove [60] show that LLMs may generate graph edges
+to stably track the dynamic changes of various factors. In an open-     that seem semantically reasonable but are geographically invalid
+world environment, the CCSA model [22] employs a meta-causal            (e.g., generate shortcuts that do not exist in reality in complex
+graph to characterize context-dependent causal subgraphs. With          urban layouts). To solve such problems, future GWMs can add a
+the help of curiosity-driven exploration and intervention verifica-     differentiable verification layer, so that the symbols generated by
+tion mechanisms, the model can actively explore and calibrate the       LLMs are always aligned with the geospatial knowledge graph and
+causal graph, thereby alleviating the problems of insufficient data     physics engine during the inference process. These authenticity
+coverage and ambiguous edge relationships in pure observation           constraints allow the inference graph to be anchored on empirical
+scenarios.                                                              evidence rather than relying on unconstrained text deduction.
+
+5.3 Discussion
+                                                                        6.4   Injecting Multi-granularity Inductive Biases
+Although the reasoner methods have strong reasoning ability,
+existing methods still struggle to balance semantic flexibility and     Existing works often struggle to jointly model logical, physical,
+structural rigor. Methods based on semantic protocols have strong       and low-level spatial interactions [45]. However, in the long-
+interpretability, but the edge relationships generated by LLMs may      term planning task, the model is prone to lose control of the
+often not meet geographical or physical constraints, which can          global goal due to the optimization focus on local details. GWMs
+lead to logical illusions. Although the autonomous causal discov-       may benefit from a multilayer architecture. Based on multi-graph
+ery method can still maintain stability under external interference,    learning, future research can design GWMs based on abstract-
+it is difficult to adapt to the complex characteristics of human        reality dual-layer graphs, where the abstract layer encodes se-
+social scenes. The integration of these two research directions, that   mantics or causality, and the reality layer models fine-grained
+is, anchoring semantic nodes on the causal graph corresponding to       waypoints or physical contact behavior. This multi-granularity
+the verified causal framework, may be an effective way to resolve       injection method may help improve long-time domain reasoning
+this contradiction.                                                     and planning capabilities.
+                                                                                                                                              7
+
+6.5   Benchmarking Graph World Models                                     [15] R. Sakagami, F. S. Lay, A. Dömel et al., “Robotic world mod-
+                                                                               els—conceptualization, review, and engineering best practices,”
+Although some studies have tried to standardize the evaluation sys-            Front. robot. AI, vol. 10, p. 1253049, 2023.
+tem of the world model [61, 62], GWM evaluation remains frag-             [16] J. Cho, F. D. Puspitasari, S. Zheng et al., “Sora as an agi world
+mented and overly dependent on task-level success rates, which                 model? a complete survey on text-to-video generation,” arXiv
+                                                                               preprint arXiv:2403.05131, 2024.
+may obscure structural and relational failures. Future benchmarks         [17] J. Ding, Y. Zhang et al., “Understanding world or predicting fu-
+should therefore evaluate not only downstream performance but                  ture? a comprehensive survey of world models,” CSUR, vol. 58,
+also graph-specific properties. These properties may include graph             no. 3, pp. 1–38, 2025.
+fidelity for spatial, physical, semantic, or causal relations, as well    [18] P. Fung, Y. Bachrach, A. Celikyilmaz et al., “Embodied ai
+                                                                               agents: Modeling the world,” arXiv preprint arXiv:2506.22355,
+as relational transition accuracy for node and edge dynamics. They             2025.
+should also consider long-horizon stability, generalization under         [19] M. Chu, X. B. Zhang, K. Q. Lin, L. Kong, J. Zhang, T. Tu,
+distribution shift, reasoning correctness, and graph efficiency in             W. Ma, Z. Huang, S. Yang, W. Huang et al., “Agentic world
+                                                                               modeling: Foundations, capabilities, laws, and beyond,” arXiv
+construction, update, retrieval, and planning. Such benchmarks                 preprint arXiv:2604.22748, 2026.
+would provide more diagnostic protocols for identifying whether           [20] F. Feng, B. Huang, K. Zhang, and S. Magliacane, “Factored
+failures arise from perception, graph abstraction, relational transi-          adaptation for non-stationary reinforcement learning,” in Proc.
+tion, planning, or reasoning.                                                  of NeurIPS, 2022, pp. 31 957–31 971.
+                                                                          [21] A. Lei, B. Schölkopf, and I. Posner, “Variational causal dy-
+                                                                               namics: Discovering modular world models from interventions,”
+                                                                               TMLR, 2023.
+7     C ONCLUSION                                                         [22] Z. Zhao, H. Li, H. Zhang et al., “Curious causality-
+                                                                               seeking agents learn meta causal world,” arXiv preprint
+In this survey, we integrate the field from a series of fragmented             arXiv:2506.23068, 2025.
+research efforts into a unified research paradigm by proposing            [23] P. Ammanabrolu and M. O. Riedl, “Learning knowledge graph-
+a standardized definition of graph world models (GWMs). This                   based world models of textual environments,” in Proc. of
+                                                                               NeurIPS, 2021, pp. 3720–3731.
+formal definition provides a unified communication context for            [24] C. Gao, X. Lan, Z. Lu, J. Mao et al., “S3: Social-network sim-
+researchers in the field, which is convenient for subsequent evalua-           ulation system with large language model-empowered agents,”
+tion and expansion of GWMs. Furthermore, based on relational in-               arXiv preprint arXiv:2307.14984, 2023.
+ductive biases, we survey GWMs through a three-layer taxonomy             [25] X. Yin, X. Luo, H. Wu, L. Gao, and J. Song, “Unlocking smarter
+                                                                               device control: Foresighted planning with a world model-driven
+(i.e., connector, simulator, and reasoner) to provide a systematic             code execution approach,” arXiv preprint arXiv:2505.16422,
+synthesis of the literature. For each category, we outline the core            2025.
+design principles and conduct an in-depth review, comprehensive           [26] M. P. Dinh, M. G. Yankoski, M. Syed, and T. W. Ford, “Davis:
+                                                                               Planning agent with knowledge graph-powered inner mono-
+analysis, and systematic comparison of existing works. Finally, we             logue,” in Findings of EMNLP, 2025, pp. 16 490–16 505.
+highlight open challenges and promising future research directions        [27] P. Anokhin, N. Semenov, A. Sorokin et al., “Arigraph: Learning
+to advance the field of GWMs.                                                  knowledge graph world models with episodic memory for llm
+                                                                               agents,” in Proc. of IJCAI, 2025.
+                                                                          [28] C. Zhang, A. Delitzas, F. Wang et al., “Open-vocabulary func-
+R EFERENCES                                                                    tional 3d scene graphs for real-world indoor spaces,” in Proc. of
+                                                                               CVPR, 2025, pp. 19 401–19 413.
+[1] D. Ha and J. Schmidhuber, “World models,” arXiv preprint              [29] L. H. Cano, M. Perroni-Scharf, N. Dhir et al., “Neurosymbolic
+     arXiv:1803.10122, 2018.                                                   world models for sequential decision making,” in Proc. of KDD,
+[2] ——, “Recurrent world models facilitate policy evolution,” Proc.            2025.
+     of NeurIPS, vol. 31, 2018.                                           [30] S. De Giorgis, A. Gangemi et al., “Neurosymbolic graph en-
+[3] D. Hafner, J. Pasukonis, J. Ba, and T. Lillicrap, “Mastering               richment for grounded world models,” IPM, vol. 62, no. 4, p.
+     diverse control tasks through world models,” Nature, pp. 1–7,             104127, 2025.
+     2025.                                                                [31] L. Wang, H. Gao, X. Bo et al., “Yulan-onesim: Towards the next
+[4] Y. Guan, H. Liao, Z. Li et al., “World models for autonomous               generation of social simulator with large language models,” in
+     driving: An initial survey,” IEEE Trans Intell Veh, 2024.                 NeurIPS 2025 Workshop SEA, 2025.
+[5] OpenAI, “Sora: Creating video from text,” https://openai.com/         [32] Z. Wang and D. Meger, “Leveraging world model disentangle-
+     sora, 2024, retrieved May 06, 2025.                                       ment in value-based multi-agent reinforcement learning,” arXiv
+[6] N. Savinov, A. Dosovitskiy, and V. Koltun, “Semi-parametric                preprint arXiv:2309.04615, 2023.
+     topological memory for navigation,” in Proc. of ICLR, 2018.          [33] B. Ai, S. Tian, H. Shi et al., “Robopack: Learning tactile-
+[7] L. Zhang, G. Yang, and B. C. Stadie, “World model as a graph:              informed dynamics models for dense packing,” in ICRA 2024
+     Learning latent landmarks for planning,” in Proc. of ICML.                Workshop on 3D Visual Representations for Robot Manipulation,
+     PMLR, 2021, pp. 12 611–12 620.                                            2024.
+[8] A. Taniguchi, F. Sasaki, and R. Yamashina, “Pose invariant            [34] W. F. Whitney, J. Varley et al., “Modeling the real world with
+     topological memory for visual navigation,” in Proc. of ICCV,              high-density visual particle dynamics,” in Proc. of CoRL, 2024,
+     2021, pp. 15 384–15 393.                                                  pp. 1427–1442.
+[9] T. Kipf, E. van der Pol, and M. Welling, “Contrastive learning        [35] Z. Lin, Y.-F. Wu et al., “Improving generative imagination in
+     of structured world models,” in Proc. of ICLR, 2020.                      object-centric world models,” in Proc. of ICML. PMLR, 2020,
+[10] Y. Li, T. Lin, K. Yi et al., “Visual grounding of learned physical        pp. 6140–6149.
+     models,” in Proc. of ICML. PMLR, 2020, pp. 5927–5936.                [36] M. Li, M. Yang, F. Liu, X. Chen et al., “Causal world models
+[11] L. Nanbo, F. Laakom, W. Wang, J. Schmidhuber et al., “Facts:              by unsupervised deconfounding of physical dynamics,” arXiv
+     A factored state-space framework for world modelling,” in Proc.           preprint arXiv:2012.14228, 2020.
+     of ICLR, 2025.                                                       [37] C.-H. Min, J. Bae et al., “Gatsbi: Generative agent-centric
+[12] J. Wu, Z. Chen, J. Deng, S. Sabour, H. Meng, and M. Huang,                spatio-temporal object interaction,” in Proc. of CVPR, 2021, pp.
+     “Coke: A cognitive knowledge graph for machine theory of                  3074–3083.
+     mind,” in Proc. of ACL, 2024, pp. 15 984–16 007.                     [38] H.-Y. Tung, Z. Xian et al., “3d-oes: Viewpoint-invariant object-
+[13] T. Feng, Y. Wu, G. Lin, and J. You, “Graph world model,” in               factorized environment simulators,” in Proc. of CoRL. PMLR,
+     Proc. of ICML, 2025.                                                      2021, pp. 1669–1683.
+[14] P. W. Battaglia, J. B. Hamrick, V. Bapst et al., “Relational         [39] C. Sancaktar, S. Blaes, and G. Martius, “Curious exploration via
+     inductive biases, deep learning, and graph networks,” arXiv               structured world models yields zero-shot object manipulation,”
+     preprint arXiv:1806.01261, 2018.
+                                                                           8
+
+     in Proc. of NeurIPS, 2022, pp. 24 170–24 183.
+[40] L. A. Ugadiarov, V. Vorobyov, and A. Panov, “Relational object-
+     centric actor-critic,” in Proc. of CLeaR, 2025.
+[41] F. Feng, P. Lippe, and S. Magliacane, “Learning interactive
+     world model for object-centric reinforcement learning,” in Proc.
+     of NeurIPS, 2025.
+[42] Z. Wang, K. Wang, L. Zhao et al., “Dyn-o: Building structured
+     world models with object-centric representations,” in Proc. of
+     NeurIPS, 2025.
+[43] W. Shang, A. Trott, S. Zheng et al., “Learning world graphs to
+     accelerate hierarchical reinforcement learning,” arXiv preprint
+     arXiv:1907.00664, 2019.
+[44] T. Verbelen, D. De Tinguy et al., “Chunking space and time with
+     information geometry,” in NeurIPS 2022 Workshop InfoCog,
+     2022.
+[45] D. Zhu, L. E. Li et al., “Value memory graph: A graph-structured
+     world model for offline reinforcement learning,” in Proc. of
+     ICLR, 2023.
+[46] Y. Kang, E. Zhao, Y. Zang et al., “Sample efficient reinforce-
+     ment learning using graph-based memory reconstruction,” IEEE
+     Trans. Artif. Intell, vol. 5, no. 2, pp. 751–762, 2023.
+[47] W. Hu, M. He, X. Chen, and N. Wang, “Invariant representations
+     learning with future dynamics,” Eng. Appl. Artif. Intell, vol. 128,
+     p. 107496, 2024.
+[48] S. Zhang, Z. Wang, X.-W. Chang, and D. Precup, “Incorporating
+     spatial information into goal-conditioned hierarchical reinforce-
+     ment learning via graph representations,” TMLR, 2025.
+[49] B. Eysenbach, R. Salakhutdinov, and S. Levine, “Search on the
+     replay buffer: bridging planning and reinforcement learning,” in
+     Proc. of NeurIPS, 2019, pp. 15 246–15 257.
+[50] M. Bagatella, M. Olšák, M. Rolinek, and G. Martius, “Planning
+     from pixels in environments with combinatorially hard search
+     spaces,” in Proc. of NeurIPS, 2022, pp. 24 707–24 718.
+[51] H. Bonnavaud, A. Albore, and E. Rachelson, “Learning state
+     reachability as a graph in translation invariant goal-based rein-
+     forcement learning tasks,” in EWRL, 2023.
+[52] H. Wang, W. Liang, L. Van Gool, and W. Wang, “Dreamwalker:
+     Mental planning for continuous vision-language navigation,” in
+     Proc. of ICCV, 2023, pp. 10 873–10 883.
+[53] G. Zhao, G. Li et al., “Over-nav: Elevating iterative vision-
+     and-language navigation with open-vocabulary detection and
+     structured representation,” in Proc. of CVPR, 2024, pp. 16 296–
+     16 306.
+[54] R. Fu, Z. Wen, Z. Liu et al., “Anyhome: Open-vocabulary
+     generation of structured and textured 3d homes,” in Proc. of
+     ECCV, 2024, pp. 52–70.
+[55] Q. Gu, A. Kuwajerwala et al., “Conceptgraphs: Open-vocabulary
+     3d scene graphs for perception and planning,” in Proc. of ICRA,
+     2024, pp. 5021–5028.
+[56] S. Koch, N. Vaskevicius et al., “Open3dsg: Open-vocabulary 3d
+     scene graphs from point clouds with queryable objects and open-
+     set relationships,” in Proc. of CVPR, 2024, pp. 14 183–14 193.
+[57] W. Zhang, C. Gao, S. Yu et al., “Citynavagent: Aerial vision-
+     and-language navigation with hierarchical semantic planning
+     and global memory,” in Proc. of ACL, 2025.
+[58] F. Yu, Q. Deng, S. Tang et al., “Open-world 3d scene graph
+     generation for retrieval-augmented reasoning,” in Proc. of AAAI,
+     2026.
+[59] J. Feng, T. Liu, Y. Du et al., “Citygpt: Empowering urban spatial
+     cognition of large language models,” in Proc. of KDD, 2025, pp.
+     591–602.
+[60] J. Feng, Y. Du, J. Zhao, and Y. Li, “Agentmove: A large language
+     model based agentic framework for zero-shot next location
+     prediction,” in Proc. of NAACL, 2025, pp. 1322–1338.
+[61] Y. Qin, Z. Shi, J. Yu et al., “Worldsimbench: Towards video
+     generation models as world simulators,” in Proc. of ICML, 2025.
+[62] Z. Huang, F. Zhang, X. Xu et al., “Vbench++: Comprehensive
+     and versatile benchmark suite for video generative models,”
+     IEEE TPAMI, 2025.
+

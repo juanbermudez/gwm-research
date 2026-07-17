@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="A falsifiable research roadmap for external memory, graph world models, harness steering, and continual learning.">
+  <title>GWM Research - Integration Roadmap</title>
+  <link rel="stylesheet" href="assets/research-hub.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Research hub">
+      <a class="wordmark" href="index.html"><span class="wordmark-mark" aria-hidden="true">G/M</span><span>GWM Research</span></a>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="library.html">Prior Library</a>
+        <a href="integration-roadmap.html" aria-current="page">Integration Roadmap</a>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme">◐</button>
+    </nav>
+  </header>
+
+  <main class="page" id="main">
+    <header class="roadmap-hero">
+      <span class="eyebrow">Integration roadmap / evidence before architecture</span>
+      <h1>Prove the value. Preserve the exit.</h1>
+      <p class="lede">Each research prior enters as a challenger to a simpler incumbent. The program advances on measured advantage and stops on parity, instability, or ungovernable cost.</p>
+      <div class="thesis">
+        <span class="label">Current stance</span>
+        <p>External memory, deterministic retrieval, and explicit relational state are the starting point. Online weight learning, learned graph dynamics, executable world models, and planning remain separate hypotheses with separate gates.</p>
+      </div>
+    </header>
+
+    <section class="section" aria-labelledby="route-title">
+      <div class="section-head">
+        <span class="label">Phase route</span>
+        <div><h2 id="route-title">A staged path from records to governed steering.</h2><p>No source earns the integrated architecture. Each stage exists to prove one capability before adding the next.</p></div>
+      </div>
+      <div class="lane-map" aria-label="Research stage route">
+        <div class="lane"><span class="phase-code">R0</span><div><strong>Instrument experience</strong><p>Reconstructable observations, actions, costs, timing, failures, and outcomes.</p></div><p>All later claims depend on a trustworthy record. Schema informs the harness contracts but does not replace the instrument.</p><span class="gate">evidence complete</span></div>
+        <div class="lane"><span class="phase-code">R1</span><div><strong>Externalize memory</strong><p>Identity, provenance, correction, expiry, deletion, permission, and export.</p></div><p>The factual-write study makes addressed context the incumbent. A graph is useful here as explicit relational state, not yet as a world model.</p><span class="gate">records reconstruct</span></div>
+        <div class="lane"><span class="phase-code">R2</span><div><strong>Prove retrieval</strong><p>Static, lexical, embedding, temporal, and typed-graph retrieval.</p></div><p>Measure the gap from actual retrieval to oracle context before attributing failures to reasoning or memory representation.</p><span class="gate">oracle gap closes</span></div>
+        <div class="lane"><span class="phase-code">R3</span><div><strong>Establish learnability</strong><p>Support, delay, recurrence, drift, history value, and attribution.</p></div><p>A no-training result is valid. It stops adaptive weights and learned graph dynamics for an ineligible target.</p><span class="gate">eligible target</span></div>
+        <div class="lane"><span class="phase-code">R4</span><div><strong>Run prediction tournament</strong><p>Calibration, value-aware error, temporal robustness, and full cost.</p></div><p>Flat models, engineered relations, relation-preserving graphs, edge-shuffled shams, and bounded learners compete on the same stream.</p><span class="gate">relational advantage</span></div>
+        <div class="lane"><span class="phase-code">R5</span><div><strong>Test harness world models</strong><p>Verified hypothesis, bounded search, commit boundary, surprise abort.</p></div><p>An executable model earns a role only if it improves held-out task outcomes beyond a strong harness without one.</p><span class="gate">decision advantage</span></div>
+        <div class="lane"><span class="phase-code">R6</span><div><strong>Govern adaptation</strong><p>Proposal, evaluation, canary, approval, rollback, and deletion.</p></div><p>No model, weight update, retrieval policy, or graph transformation may promote itself into canonical authority.</p><span class="gate">human authority</span></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="experiments-title">
+      <div class="section-head">
+        <span class="label">Proof program</span>
+        <div><h2 id="experiments-title">Five experiments with decisive exits.</h2><p>These are research specifications, not claims of completed validation. Exact datasets, budgets, and thresholds must be preregistered for the target environment.</p></div>
+      </div>
+
+      <article class="experiment">
+        <span class="experiment-id">E-01</span>
+        <div class="experiment-title"><h3>External memory versus fact writing</h3><p>Prior: Can a Language Model Learn Facts Continually in Its Weights?</p></div>
+        <div class="experiment-grid">
+          <div class="experiment-cell"><b>Hypothesis</b><p>Versioned retrieval preserves factual use and corrections better than sequential weight writes at equal serving and maintenance cost.</p></div>
+          <div class="experiment-cell"><b>Arms</b><p>Frozen model plus context, external retrieval, periodic weight update, sequential online writes, and hybrid.</p></div>
+          <div class="experiment-cell"><b>Measure</b><p>Retention by write age, correction fidelity, compositional use, abstention, latency, storage, training, rollback, and deletion.</p></div>
+          <div class="experiment-cell stop"><b>Stop rule</b><p>If weights do not beat retrieval on value-weighted accuracy after full lifecycle cost, retain external memory and stop live fact writing.</p></div>
+        </div>
+      </article>
+
+      <article class="experiment">
+        <span class="experiment-id">E-02</span>
+        <div class="experiment-title"><h3>Graph relational-bias ablation</h3><p>Prior: Graph World Models survey</p></div>
+        <div class="experiment-grid">
+          <div class="experiment-cell"><b>Hypothesis</b><p>Typed relations add predictive or decision value beyond their governance, provenance, and retrieval value.</p></div>
+          <div class="experiment-cell"><b>Arms</b><p>Flat records, hierarchy only, typed logical graph, temporal edges, full graph, and shuffled-edge sham graph.</p></div>
+          <div class="experiment-cell"><b>Measure</b><p>Calibration, rare-slice error, counterfactual consistency, correction propagation, serving cost, and deletion completeness.</p></div>
+          <div class="experiment-cell stop"><b>Stop rule</b><p>If graph arms match flat retrieval within uncertainty after system cost, keep the graph only as a governance substrate.</p></div>
+        </div>
+      </article>
+
+      <article class="experiment">
+        <span class="experiment-id">E-03</span>
+        <div class="experiment-title"><h3>Harness world model utility</h3><p>Prior: Schema Harness</p></div>
+        <div class="experiment-grid">
+          <div class="experiment-cell"><b>Hypothesis</b><p>An explicit harness state model reduces repeated failure and improves recovery on partially observed multi-step work.</p></div>
+          <div class="experiment-cell"><b>Arms</b><p>Strong tool harness, harness plus untyped log memory, and harness plus explicit world model under equal context and tool budgets.</p></div>
+          <div class="experiment-cell"><b>Measure</b><p>Task completion, recovery after state change, invalid action rate, duplicate work, token cost, latency, and state reconstruction accuracy.</p></div>
+          <div class="experiment-cell stop"><b>Stop rule</b><p>If the explicit model does not improve hidden-state recovery or task success beyond log retrieval, reject the added harness complexity.</p></div>
+        </div>
+      </article>
+
+      <article class="experiment">
+        <span class="experiment-id">E-04</span>
+        <div class="experiment-title"><h3>Typed graph-rewrite utility</h3><p>Prior: MorphoHDL, used as an engineering analogy only</p></div>
+        <div class="experiment-grid">
+          <div class="experiment-cell"><b>Hypothesis</b><p>A small typed rewrite format makes known schema migrations safer and more auditable than ordinary explicit migration functions.</p></div>
+          <div class="experiment-cell"><b>Arms</b><p>Five oracle migrations implemented as ordinary functions and as local typed rewrites over the same synthetic state graph.</p></div>
+          <div class="experiment-cell"><b>Measure</b><p>Type preservation, determinism, order invariance, lineage, rollback, deletion propagation, defects, review time, runtime, and code size.</p></div>
+          <div class="experiment-cell stop"><b>Stop rule</b><p>If the rewrite layer adds indirection without fewer defects or clearer lineage and rollback, reject it and retain ordinary migrations.</p></div>
+        </div>
+      </article>
+
+      <article class="experiment">
+        <span class="experiment-id">E-05</span>
+        <div class="experiment-title"><h3>Memory and model composition</h3><p>Prior: combined recent update</p></div>
+        <div class="experiment-grid">
+          <div class="experiment-cell"><b>Hypothesis</b><p>A typed external memory plus bounded graph model improves decisions where retrieval alone cannot represent relational dynamics.</p></div>
+          <div class="experiment-cell"><b>Arms</b><p>Retrieval only, graph only, retrieval plus graph, retrieval plus flat predictor, and deterministic policy.</p></div>
+          <div class="experiment-cell"><b>Measure</b><p>Decision regret, calibration, value-aware error, rare failure, cost, rollback, correction latency, and policy reversals.</p></div>
+          <div class="experiment-cell stop"><b>Stop rule</b><p>If composition adds no decision value over the best simple arm, delete it. Better explanatory diagrams are not a passing result.</p></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="section" aria-labelledby="evidence-title">
+      <div class="section-head">
+        <span class="label">Evidence ladder</span>
+        <div><h2 id="evidence-title">What a prior must earn.</h2><p>Architectural commitment requires progressively stronger evidence. Most sources in the library currently live on the first two rungs.</p></div>
+      </div>
+      <div class="evidence-ladder" aria-label="Evidence ladder from conceptual prior to production decision">
+        <div class="rung"><span>01</span><b>Conceptual prior</b><p>Clarifies a mechanism, taxonomy, or failure mode.</p></div>
+        <div class="rung"><span>02</span><b>Matched replay</b><p>Beats a strong incumbent on chronological, domain-shaped streams.</p></div>
+        <div class="rung"><span>03</span><b>Shadow deployment</b><p>Maintains calibration and cost under chronology, drift, and missing outcomes.</p></div>
+        <div class="rung"><span>04</span><b>Governed decision</b><p>Improves value with lineage, approval, rollback, deletion, and rare-slice safety intact.</p></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="decisions-title">
+      <div class="section-head">
+        <span class="label">Decision register</span>
+        <div><h2 id="decisions-title">What the update changes now.</h2></div>
+      </div>
+      <div class="decision-list">
+        <div class="decision-row"><span class="num">01</span><strong>Make external memory the explicit incumbent.</strong><p>Any adaptive-weight proposal must beat context and retrieval on retention, use, correction, deletion, and lifecycle cost.</p><span class="disposition">change baseline</span></div>
+        <div class="decision-row"><span class="num">02</span><strong>Classify each graph claim by relational bias.</strong><p>Do not bundle spatial topology, physical dynamics, logical semantics, causal structure, and governance into one graph-world-model claim.</p><span class="disposition">change ablations</span></div>
+        <div class="decision-row"><span class="num">03</span><strong>Test Schema as a harness challenger.</strong><p>Its value must appear in hidden-state recovery, task success, and lower invalid-action rates under a matched tool harness.</p><span class="disposition">pilot later</span></div>
+        <div class="decision-row"><span class="num">04</span><strong>Reject Morpho as evidence for learned graph growth.</strong><p>Retain only typed local rewrites, boundary contracts, lineage, substitution, and guarded pruning as possible engineering patterns.</p><span class="disposition">reject claim</span></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Evidence boundary: this roadmap proposes falsifiable tests. It does not report that an integrated graph world model or continual-learning agent has passed them.</p>
+      <div class="footer-links"><a href="index.html">Home</a><a href="library.html">Prior Library</a><a href="../synthesis/recent-priors-integration-report.md">Recent synthesis</a><a href="../source-manifest.md">Source manifest</a></div>
+    </footer>
+  </main>
+  <script src="assets/research-hub.js"></script>
+</body>
+</html>

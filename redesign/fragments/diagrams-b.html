@@ -1,0 +1,421 @@
+<style>
+  .mechanism.viz {
+    --viz-ink: var(--ink, #221f18);
+    --viz-muted: var(--muted, #5e5747);
+    --viz-faint: var(--faint, #7b7463);
+    --viz-line: var(--line, #d6cdb8);
+    --viz-line-strong: #b1a78f;
+    --viz-surface: #f9f5ea;
+    --viz-surface-strong: #f1ebdd;
+    --viz-accent: #a26b18;
+    --viz-accent-text: #74480d;
+    --viz-accent-wash: color-mix(in srgb, #a26b18 8%, transparent);
+    min-height: 0;
+    margin: 0;
+    padding: 1.1rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--viz-line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--viz-ink);
+  }
+
+  html[data-theme="dark"] .mechanism.viz {
+    --viz-ink: #eef2ed;
+    --viz-muted: #aeb8b0;
+    --viz-faint: #8b978f;
+    --viz-line: #37423b;
+    --viz-line-strong: #5b6a60;
+    --viz-surface: #161917;
+    --viz-surface-strong: #1c211e;
+    --viz-accent: #f0b35a;
+    --viz-accent-text: #f0b35a;
+    --viz-accent-wash: color-mix(in srgb, #f0b35a 10%, transparent);
+  }
+
+  .viz figcaption {
+    margin: 0;
+    color: var(--viz-ink);
+    font: 650 .9rem/1.3 var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .viz-orientation,
+  .viz-boundary {
+    margin: .35rem 0 0;
+    color: var(--viz-muted);
+    font: 400 .78rem/1.5 var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  }
+
+  .viz-boundary {
+    padding-left: .65rem;
+    border-left: 2px solid var(--viz-accent);
+  }
+
+  .viz-canvas {
+    margin-top: 1rem;
+    color: var(--viz-ink);
+    font: 400 .78rem/1.35 var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  }
+
+  .viz-node {
+    min-width: 0;
+    padding: .65rem .7rem;
+    border-top: 1px solid var(--viz-line-strong);
+    border-left: 1px solid var(--viz-line-strong);
+    background: color-mix(in srgb, var(--viz-surface) 64%, transparent);
+  }
+
+  .viz-node[data-state="active"],
+  .viz-node[data-state="plastic"] {
+    border-left: 2px solid var(--viz-accent);
+    background: var(--viz-accent-wash);
+  }
+
+  .viz-node[data-state="frozen"] {
+    background-color: var(--viz-surface);
+    background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--viz-line) 48%, transparent) 6px 7px);
+  }
+
+  .viz-node[data-state="proposed"] { border-top-style: dashed; border-left-style: dashed; }
+  .viz-node strong { display: block; font-size: .79rem; line-height: 1.25; }
+  .viz-node small { display: block; margin-top: .18rem; color: var(--viz-muted); font-size: .72rem; line-height: 1.35; }
+  .viz-code,
+  .viz-meta,
+  .viz-lane-label,
+  .viz-gate,
+  .viz-register dt,
+  .viz-transcript summary {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .viz-code,
+  .viz-meta { color: var(--viz-accent-text); font-size: .68rem; font-weight: 700; }
+  .viz-sequence { display: flex; align-items: stretch; min-width: 0; }
+  .viz-sequence > .viz-node { flex: 1 1 0; }
+  .mechanism.viz .viz-link { display: block; flex: 0 0 1.45rem; width: 1.45rem; min-height: 2.5rem; color: var(--viz-line-strong); overflow: visible; }
+  .mechanism.viz .viz-link path { fill: none; stroke: currentColor; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+  .mechanism.viz .viz-link polygon { fill: currentColor; }
+  .viz-link[data-line="proposed"] path { stroke-dasharray: 4 4; }
+  .viz-link[data-line="active"] { color: var(--viz-accent); }
+
+  .viz-lane {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: center;
+  }
+
+  .viz-lane-label { color: var(--viz-faint); font-size: .67rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .viz-firewall { position: relative; margin: .85rem 0; padding: .45rem 0; border-top: 3px double var(--viz-line-strong); border-bottom: 3px double var(--viz-line-strong); text-align: center; }
+  .viz-firewall strong { display: inline-block; padding: 0 .55rem; background: var(--bg, #fdfbf4); color: var(--viz-ink); font-size: .7rem; }
+  html[data-theme="dark"] .viz-firewall strong { background: var(--bg, #11110f); }
+  .viz-crossing { margin: .45rem 0 .45rem 9rem; padding-left: .65rem; border-left: 2px solid var(--viz-accent); color: var(--viz-accent-text); font-size: .7rem; }
+  .viz-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--viz-line); }
+  .viz-choice { padding: .55rem; background: var(--bg, #fdfbf4); text-align: center; font-weight: 650; }
+
+  .viz-staircase { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; min-height: 15rem; border-bottom: 1px solid var(--viz-line-strong); }
+  .viz-stair { position: relative; padding: .8rem; border-top: 1px solid var(--viz-line-strong); border-left: 1px solid var(--viz-line-strong); background: color-mix(in srgb, var(--viz-surface) 54%, transparent); }
+  .viz-stair:nth-child(1) { min-height: 7.5rem; }
+  .viz-stair:nth-child(2) { min-height: 9.5rem; }
+  .viz-stair:nth-child(3) { min-height: 11.5rem; }
+  .viz-stair:nth-child(4) { min-height: 13.5rem; border-top-style: dashed; border-right: 1px dashed var(--viz-line-strong); background: transparent; }
+  .viz-stair h5 { margin: .25rem 0 .55rem; font-size: .8rem; }
+  .viz-stair ul { margin: 0; padding: 0; list-style: none; color: var(--viz-muted); font-size: .7rem; }
+  .viz-stair li + li { margin-top: .25rem; }
+  .viz-gate { position: absolute; right: 0; bottom: 0; padding: .28rem .4rem; border-left: 3px double var(--viz-line-strong); color: var(--viz-faint); font-size: .62rem; }
+
+  .viz-freeze-map { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem minmax(0, 1fr); gap: 1rem; align-items: stretch; }
+  .viz-zone { min-width: 0; padding: .8rem; border-top: 1px solid var(--viz-line); }
+  .viz-zone-title { display: block; margin-bottom: .65rem; color: var(--viz-faint); font: 700 .67rem/1.2 var(--font-mono, ui-monospace, monospace); text-transform: uppercase; letter-spacing: .06em; }
+  .viz-freeze-boundary { display: grid; place-items: center; border-left: 3px double var(--viz-line-strong); border-right: 3px double var(--viz-line-strong); color: var(--viz-faint); font: 700 .62rem/1.25 var(--font-mono, ui-monospace, monospace); text-align: center; text-transform: uppercase; }
+  .viz-feedback-note { margin-top: .55rem; padding-top: .45rem; border-top: 1px dashed var(--viz-accent); color: var(--viz-accent-text); font-size: .68rem; }
+
+  .viz-bus { position: relative; padding-top: 2.9rem; }
+  .viz-bus-source { position: absolute; top: 0; left: 0; padding: .5rem .65rem; border-left: 2px solid var(--viz-accent); font-weight: 650; }
+  .viz-bus-line { position: absolute; top: 2.35rem; right: 0; left: 0; height: 2px; background: var(--viz-accent); }
+  .viz-modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; }
+  .viz-module { position: relative; margin: 0; padding: .75rem 0 0; border-top: 1px solid var(--viz-line-strong); }
+  .viz-module::before { position: absolute; top: -1.55rem; left: 50%; width: 1px; height: 1.55rem; background: var(--viz-line-strong); content: ""; }
+  .viz-module h5 { margin: 0 0 .55rem; font-size: .78rem; }
+  .viz-module dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .55rem; margin: 0; font-size: .68rem; }
+  .viz-module dt { color: var(--viz-faint); }
+  .viz-module dd { margin: 0; color: var(--viz-ink); }
+  .viz-bus-note { display: flex; justify-content: space-between; gap: 1rem; margin-top: .85rem; padding-top: .55rem; border-top: 1px solid var(--viz-line); color: var(--viz-muted); font-size: .68rem; }
+
+  .viz-loop { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 1fr); grid-template-areas: "predict trace error" "weight trace beta"; gap: 1rem; align-items: stretch; }
+  .viz-loop .predict { grid-area: predict; }
+  .viz-loop .error { grid-area: error; }
+  .viz-loop .beta { grid-area: beta; }
+  .viz-loop .weight { grid-area: weight; }
+  .viz-trace { grid-area: trace; display: grid; place-content: center; border-right: 1px dashed var(--viz-line-strong); border-left: 1px dashed var(--viz-line-strong); text-align: center; }
+  .viz-trace strong { color: var(--viz-accent-text); font: 700 .9rem/1 var(--font-mono, ui-monospace, monospace); }
+  .viz-trace small { display: block; margin-top: .25rem; color: var(--viz-muted); font-size: .65rem; }
+  .viz-loop-step { position: relative; }
+  .viz-loop-step::after { position: absolute; color: var(--viz-accent); font-size: 1rem; line-height: 1; }
+  .viz-loop .predict::after { top: 50%; right: -1rem; content: "→"; }
+  .viz-loop .error::after { right: 50%; bottom: -.95rem; content: "↓"; }
+  .viz-loop .beta::after { top: 50%; left: -1rem; content: "←"; }
+  .viz-loop .weight::after { top: -.95rem; left: 50%; content: "↑"; }
+  .viz-register { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin: .9rem 0 0; background: var(--viz-line); }
+  .viz-register > div { padding: .5rem; background: var(--bg, #fdfbf4); text-align: center; }
+  .viz-register dt { color: var(--viz-accent-text); font-size: .75rem; font-weight: 700; }
+  .viz-register dd { margin: .15rem 0 0; color: var(--viz-muted); font-size: .65rem; }
+
+  .viz-route-groups { display: grid; grid-template-columns: 4fr 1fr 2fr 1fr; gap: 1px; background: var(--viz-line); }
+  .viz-route-group { min-width: 0; padding: .7rem; background: var(--bg, #fdfbf4); }
+  .viz-route-group h5 { margin: 0 0 .65rem; color: var(--viz-faint); font: 700 .64rem/1.2 var(--font-mono, ui-monospace, monospace); text-transform: uppercase; letter-spacing: .06em; }
+  .viz-route-phases { display: grid; grid-template-columns: repeat(var(--phase-count), minmax(0, 1fr)); gap: .55rem; }
+  .viz-route-phase { position: relative; min-width: 0; padding: .65rem .55rem .55rem; border-top: 2px solid var(--viz-line-strong); }
+  .viz-route-phase::before { position: absolute; top: -4px; left: 0; width: 7px; height: 7px; background: var(--viz-line-strong); content: ""; }
+  .viz-route-phase[data-state="active"] { border-top-color: var(--viz-accent); }
+  .viz-route-phase[data-state="active"]::before { background: var(--viz-accent); }
+  .viz-route-phase strong { display: block; margin-top: .25rem; font-size: .71rem; }
+  .viz-stop { display: block; margin-top: .5rem; padding-top: .35rem; border-top: 1px solid var(--viz-line); color: var(--viz-muted); font-size: .62rem; line-height: 1.3; }
+  .viz-stop::before { margin-right: .25rem; color: var(--viz-ink); font-family: var(--font-mono, ui-monospace, monospace); font-weight: 700; content: "stop"; }
+  .viz-route-relations { display: grid; gap: .45rem; margin-top: .8rem; }
+  .viz-relation { display: grid; grid-template-columns: 9rem 1fr; gap: .65rem; align-items: center; color: var(--viz-muted); font-size: .68rem; }
+  .viz-relation-line { height: 0; border-top: 1px solid var(--viz-accent); }
+  .viz-relation[data-line="proposed"] .viz-relation-line { border-top-style: dashed; }
+
+  .viz-transcript { margin-top: .8rem; border-top: 1px solid var(--viz-line); }
+  .viz-transcript summary { padding: .65rem 0; color: var(--viz-muted); cursor: pointer; font-size: .67rem; font-weight: 700; }
+  .viz-transcript ol,
+  .viz-transcript ul { margin: 0 0 .75rem; padding-left: 1.2rem; color: var(--viz-muted); font-size: .72rem; line-height: 1.5; }
+  .viz-transcript li + li { margin-top: .25rem; }
+
+  @media (max-width: 760px) {
+    .viz-lane { grid-template-columns: 1fr; gap: .45rem; }
+    .viz-crossing { margin-left: 0; }
+    .viz-sequence { flex-direction: column; }
+    .mechanism.viz .viz-link { align-self: center; min-height: 1.25rem; height: 1.25rem; transform: rotate(90deg); }
+    .viz-choices { grid-template-columns: 1fr; }
+    .viz-staircase { grid-template-columns: 1fr; min-height: 0; border-bottom: 0; }
+    .viz-stair:nth-child(n) { min-height: 0; padding: .8rem .8rem 2rem; border-right: 0; }
+    .viz-freeze-map { grid-template-columns: 1fr; gap: .65rem; }
+    .viz-freeze-boundary { min-height: 2.4rem; border: 0; border-top: 3px double var(--viz-line-strong); border-bottom: 3px double var(--viz-line-strong); }
+    .viz-modules { grid-template-columns: 1fr; }
+    .viz-bus { padding-top: 3.2rem; }
+    .viz-bus-line { display: none; }
+    .viz-module { padding-left: .8rem; border-top: 0; border-left: 1px solid var(--viz-line-strong); }
+    .viz-module::before { display: none; }
+    .viz-bus-note { display: grid; }
+    .viz-loop { grid-template-columns: 1fr; grid-template-areas: "predict" "error" "trace" "beta" "weight"; gap: 1.15rem; }
+    .viz-trace { min-height: 3.5rem; border: 1px dashed var(--viz-line-strong); }
+    .viz-loop-step::after { right: auto !important; bottom: -1rem !important; left: 50% !important; top: auto !important; content: "↓" !important; }
+    .viz-loop .weight::after { content: "↩" !important; }
+    .viz-route-groups { grid-template-columns: 1fr; }
+    .viz-route-group { padding: .8rem; }
+    .viz-route-phases { grid-template-columns: 1fr; }
+    .viz-route-phase { padding-left: .8rem; border-top: 0; border-left: 2px solid var(--viz-line-strong); }
+    .viz-route-phase::before { top: 0; left: -4px; }
+    .viz-route-phase[data-state="active"] { border-left-color: var(--viz-accent); }
+    .viz-relation { grid-template-columns: 1fr; gap: .25rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mechanism.viz * { scroll-behavior: auto; transition: none !important; animation: none !important; }
+  }
+
+  @media print {
+    .mechanism.viz { break-inside: avoid; }
+    .viz-node[data-state="frozen"] { background-image: repeating-linear-gradient(135deg, transparent 0 6px, #777 6px 7px); }
+    .viz-transcript { display: none; }
+  }
+</style>
+
+<!-- Paper 07: Reward-respecting subtasks -->
+<figure class="mechanism viz" aria-labelledby="rrs-figure-title">
+  <figcaption id="rrs-figure-title">The discovery bonus stays outside the parent objective</figcaption>
+  <p class="viz-orientation">Read each lane from left to right. Only the learned option may cross the policy boundary.</p>
+  <div class="viz-canvas" data-family="process">
+    <div class="viz-lane">
+      <span class="viz-lane-label">Discovery signal</span>
+      <div class="viz-sequence">
+        <div class="viz-node" data-state="active"><strong>Feature bonus</strong><small>Temporary signal for finding a behavior</small></div>
+        <svg class="viz-link" viewBox="0 0 24 48" aria-hidden="true" focusable="false"><path d="M2 24H19"/><polygon points="19,20 24,24 19,28"/></svg>
+        <div class="viz-node"><strong>Option policy</strong><small>What to do and when to stop</small></div>
+      </div>
+    </div>
+    <div class="viz-firewall"><strong>bonus cannot rewrite parent reward</strong></div>
+    <div class="viz-crossing">Allowed crossing: the learned option becomes an action candidate. Its bonus does not cross.</div>
+    <div class="viz-lane">
+      <span class="viz-lane-label">Parent objective</span>
+      <div class="viz-sequence">
+        <div class="viz-node"><strong>Original reward</strong><small>The parent task stays unchanged</small></div>
+        <svg class="viz-link" viewBox="0 0 24 48" aria-hidden="true" focusable="false"><path d="M2 24H19"/><polygon points="19,20 24,24 19,28"/></svg>
+        <div class="viz-node"><strong>Option model</strong><small>Predicts original reward and terminal state</small></div>
+        <svg class="viz-link" data-line="active" viewBox="0 0 24 48" aria-hidden="true" focusable="false"><path d="M2 24H19"/><polygon points="19,20 24,24 19,28"/></svg>
+        <div class="viz-node" data-state="active"><strong>Parent planner</strong><small>Compares all available choices</small></div>
+      </div>
+    </div>
+    <div class="viz-choices" aria-label="Planner choices">
+      <span class="viz-choice">Primitive actions</span>
+      <span class="viz-choice">NOOP</span>
+      <span class="viz-choice">Learned option</span>
+    </div>
+  </div>
+  <p class="viz-boundary"><strong>What this does not establish:</strong> a discovery bonus is not a safety policy, a permission system, or a faithful model of vector outcomes.</p>
+  <details class="viz-transcript"><summary>Diagram transcript</summary><ol><li>A temporary feature bonus helps learn an option policy and termination rule.</li><li>A hard boundary prevents that bonus from changing the parent task reward.</li><li>The option model is trained on the original reward and predicted terminal consequences.</li><li>The parent planner may choose a primitive action, NOOP, or the learned option.</li></ol></details>
+</figure>
+
+<!-- Paper 08: Alberta Plan -->
+<figure class="mechanism viz" aria-labelledby="alberta-figure-title">
+  <figcaption id="alberta-figure-title">Capabilities are integrated one level at a time</figcaption>
+  <p class="viz-orientation">Each step adds a harder capability. The final integration remains a research proposal, not a demonstrated system.</p>
+  <div class="viz-canvas viz-staircase" data-family="dependency">
+    <section class="viz-stair" aria-label="Prediction capability">
+      <span class="viz-meta">PHASES 1-3</span>
+      <h5>Prediction</h5>
+      <ul><li>Adaptive linear prediction</li><li>Learned features</li><li>GVF state</li></ul>
+      <span class="viz-gate">integration gate</span>
+    </section>
+    <section class="viz-stair" aria-label="Control capability">
+      <span class="viz-meta">PHASES 4-6</span>
+      <h5>Control</h5>
+      <ul><li>Policies</li><li>Continuing average reward</li><li>Foreground and background learning</li></ul>
+      <span class="viz-gate">integration gate</span>
+    </section>
+    <section class="viz-stair" aria-label="Models capability">
+      <span class="viz-meta">PHASES 7-9</span>
+      <h5>Models</h5>
+      <ul><li>One-step models</li><li>Planning</li><li>Finite compute discipline</li></ul>
+      <span class="viz-gate">integration gate</span>
+    </section>
+    <section class="viz-stair" aria-label="Temporal abstraction capability">
+      <span class="viz-meta">PHASES 10-12</span>
+      <h5>Temporal abstraction</h5>
+      <ul><li>Options</li><li>OaK integration</li><li>Amplification</li></ul>
+      <span class="viz-gate">program intent</span>
+    </section>
+  </div>
+  <p class="viz-boundary"><strong>What this does not establish:</strong> a coherent research order does not supply benchmark evidence for the integrated architecture.</p>
+  <details class="viz-transcript"><summary>Diagram transcript</summary><ol><li>Begin with adaptive prediction and state features.</li><li>Add control only after prediction components are understood.</li><li>Add one-step models before planning.</li><li>Treat options and full OaK integration as later program goals that still need direct evidence.</li></ol></details>
+</figure>
+
+<!-- Paper 09: Meta-learning representations -->
+<figure class="mechanism viz" aria-labelledby="oml-figure-title">
+  <figcaption id="oml-figure-title">Meta-train the representation, then freeze it at deployment</figcaption>
+  <p class="viz-orientation">The representation learns offline through repeated head updates. Only a new small head adapts online.</p>
+  <div class="viz-canvas viz-freeze-map" data-family="architecture">
+    <section class="viz-zone" aria-label="Offline meta-training">
+      <span class="viz-zone-title">Offline meta-training</span>
+      <div class="viz-sequence">
+        <div class="viz-node"><strong>Task sequences</strong><small>Repeated draws from an offline family</small></div>
+        <svg class="viz-link" viewBox="0 0 24 48" aria-hidden="true" focusable="false"><path d="M2 24H19"/><polygon points="19,20 24,24 19,28"/></svg>
+        <div class="viz-node" data-state="active"><strong>RLN</strong><small>Representation learns by meta-gradient</small></div>
+      </div>
+      <div class="viz-node" style="margin-top:.55rem"><strong>Repeated PLN updates</strong><small>Each online-style update tests what the representation supports</small></div>
+      <p class="viz-feedback-note">Meta-gradient returns from the update sequence into the RLN.</p>
+    </section>
+    <div class="viz-freeze-boundary" aria-label="Freeze boundary">freeze<br>boundary</div>
+    <section class="viz-zone" aria-label="Deployment">
+      <span class="viz-zone-title">Deployment</span>
+      <div class="viz-sequence">
+        <div class="viz-node" data-state="frozen"><strong>Frozen RLN</strong><small>Fixed representation</small></div>
+        <svg class="viz-link" viewBox="0 0 24 48" aria-hidden="true" focusable="false"><path d="M2 24H19"/><polygon points="19,20 24,24 19,28"/></svg>
+        <div class="viz-node"><strong>Features</strong><small>Stable inputs for the new task</small></div>
+      </div>
+      <div class="viz-node" data-state="plastic" style="margin-top:.55rem"><strong>New PLN head</strong><small>Small task head updates online</small></div>
+      <p class="viz-feedback-note">Online head, fixed representation.</p>
+    </section>
+  </div>
+  <p class="viz-boundary"><strong>What this does not establish:</strong> the deployed representation is not continually learning. The method assumes a reusable offline task family.</p>
+  <details class="viz-transcript"><summary>Diagram transcript</summary><ol><li>Offline task sequences train an RLN representation through repeated PLN update sequences.</li><li>A meta-gradient changes the RLN so future small heads can learn with less interference.</li><li>The RLN is frozen before deployment.</li><li>A newly initialized PLN head learns online while the representation stays fixed.</li></ol></details>
+</figure>
+
+<!-- Paper 10: Horde -->
+<figure class="mechanism viz" aria-labelledby="horde-figure-title">
+  <figcaption id="horde-figure-title">One behavior stream updates a fixed bank of questions</figcaption>
+  <p class="viz-orientation">Every module receives the shared stream. Each asks a different, fully specified prediction question.</p>
+  <div class="viz-canvas viz-bus" data-family="architecture">
+    <div class="viz-bus-source">Behavior stream <span class="viz-meta">t, a, r, t+1</span></div>
+    <div class="viz-bus-line" aria-hidden="true"></div>
+    <div class="viz-modules">
+      <section class="viz-module" aria-label="GVF module A">
+        <h5>GVF A</h5>
+        <dl><dt>policy</dt><dd>move forward</dd><dt>cumulant</dt><dd>obstacle signal</dd><dt>horizon</dt><dd>until contact</dd><dt>answer</dt><dd>weights A</dd></dl>
+      </section>
+      <section class="viz-module" aria-label="GVF module B">
+        <h5>GVF B</h5>
+        <dl><dt>policy</dt><dd>stop</dd><dt>cumulant</dt><dd>wheel motion</dd><dt>horizon</dt><dd>until still</dd><dt>answer</dt><dd>weights B</dd></dl>
+      </section>
+      <section class="viz-module" aria-label="GVF module C">
+        <h5>GVF C</h5>
+        <dl><dt>policy</dt><dd>turn left</dd><dt>cumulant</dt><dd>light signal</dd><dt>horizon</dt><dd>fixed discount</dd><dt>answer</dt><dd>weights C</dd></dl>
+      </section>
+    </div>
+    <div class="viz-bus-note"><strong>all modules update from the shared stream</strong><span>bank does not imply routing or composition</span></div>
+  </div>
+  <p class="viz-boundary"><strong>What this does not establish:</strong> Horde does not learn which module should run, how modules compose, or how a module bank should govern itself.</p>
+  <details class="viz-transcript"><summary>Diagram transcript</summary><ol><li>One behavior stream is broadcast to every GVF module.</li><li>Each module defines its own target policy, cumulant, horizon, and answer weights.</li><li>The modules update independently from the same experience.</li><li>No router selects modules, and no arrow connects one module to another.</li></ol></details>
+</figure>
+
+<!-- Paper 11: IDBD -->
+<figure class="mechanism viz" aria-labelledby="idbd-figure-title">
+  <figcaption id="idbd-figure-title">A sensitivity trace adapts one step size per feature</figcaption>
+  <p class="viz-orientation">Follow the loop clockwise. The persistent h register tells the meta-update how beta affects the weight.</p>
+  <div class="viz-canvas" data-family="feedback">
+    <div class="viz-loop">
+      <div class="viz-node viz-loop-step predict"><span class="viz-code">1</span><strong>Prediction</strong><small>y hat = w dot x</small></div>
+      <div class="viz-node viz-loop-step error"><span class="viz-code">2</span><strong>Error delta</strong><small>target minus prediction</small></div>
+      <div class="viz-node viz-loop-step beta" data-state="active"><span class="viz-code">3</span><strong>Beta meta-update</strong><small>agreement changes log step size</small></div>
+      <div class="viz-node viz-loop-step weight"><span class="viz-code">4</span><strong>Weight update</strong><small>alpha = exp(beta), then update w</small></div>
+      <div class="viz-trace"><strong>h</strong><small>persistent<br>sensitivity trace</small></div>
+    </div>
+    <dl class="viz-register" aria-label="Persistent state per feature">
+      <div><dt>w</dt><dd>weight</dd></div>
+      <div><dt>beta</dt><dd>log step size</dd></div>
+      <div><dt>h</dt><dd>sensitivity</dd></div>
+    </dl>
+    <p class="viz-meta" style="margin:.55rem 0 0">diagonal approximation: O(n)</p>
+  </div>
+  <p class="viz-boundary"><strong>What this does not establish:</strong> the diagonal approximation ignores cross-feature meta-effects. Small alpha does not prove semantic irrelevance.</p>
+  <details class="viz-transcript"><summary>Diagram transcript</summary><ol><li>The current weights produce a prediction.</li><li>The target produces an error delta.</li><li>The error and sensitivity trace update beta, the log step size.</li><li>Alpha is the exponential of beta and scales the weight update.</li><li>The updated weight changes the next prediction. Each feature stores w, beta, and h.</li></ol></details>
+</figure>
+
+<!-- Lucy P6-P13 roadmap -->
+<figure class="mechanism viz" aria-labelledby="lucy-route-title">
+  <figcaption id="lucy-route-title">Evidence gates the route from measurement to governed improvement</figcaption>
+  <p class="viz-orientation">Read left to right on wide screens and top to bottom on mobile. A failed gate stops its dependent branch.</p>
+  <div class="viz-canvas" data-family="dependency">
+    <div class="viz-route-groups">
+      <section class="viz-route-group" aria-label="Foundation phases">
+        <h5>Foundation</h5>
+        <div class="viz-route-phases" style="--phase-count:4">
+          <div class="viz-route-phase" data-state="active"><span class="viz-code">P6</span><strong>Measure</strong><span class="viz-stop">measurement incomplete</span></div>
+          <div class="viz-route-phase"><span class="viz-code">P7</span><strong>Typed state</strong><span class="viz-stop">state not reconstructable</span></div>
+          <div class="viz-route-phase"><span class="viz-code">P8</span><strong>Action and NOOP</strong><span class="viz-stop">simple control is insufficiently defined</span></div>
+          <div class="viz-route-phase"><span class="viz-code">P9</span><strong>Attribute</strong><span class="viz-stop">learner ineligible</span></div>
+        </div>
+      </section>
+      <section class="viz-route-group" aria-label="Prediction phase">
+        <h5>Prediction</h5>
+        <div class="viz-route-phases" style="--phase-count:1">
+          <div class="viz-route-phase"><span class="viz-code">P10</span><strong>Calibrate</strong><span class="viz-stop">prediction gate fails</span></div>
+        </div>
+      </section>
+      <section class="viz-route-group" aria-label="Policy and planning phases">
+        <h5>Policy and planning</h5>
+        <div class="viz-route-phases" style="--phase-count:2">
+          <div class="viz-route-phase"><span class="viz-code">P11</span><strong>Learn merit</strong><span class="viz-stop">no policy gain</span></div>
+          <div class="viz-route-phase"><span class="viz-code">P12</span><strong>Plan bounded</strong><span class="viz-stop">planning gate fails</span></div>
+        </div>
+      </section>
+      <section class="viz-route-group" aria-label="Governance phase">
+        <h5>Governance</h5>
+        <div class="viz-route-phases" style="--phase-count:1">
+          <div class="viz-route-phase"><span class="viz-code">P13</span><strong>Human governed</strong><span class="viz-stop">challenger not approved</span></div>
+        </div>
+      </section>
+    </div>
+    <div class="viz-route-relations" aria-label="Special dependency relations">
+      <div class="viz-relation" data-line="proposed"><span class="viz-relation-line" aria-hidden="true"></span><span>P12 imagined consequences inform P10 prediction as decision input only. They never become observed state.</span></div>
+      <div class="viz-relation"><span class="viz-relation-line" aria-hidden="true"></span><span>An approved P13 challenger returns to P6 measurement. No challenger promotes itself.</span></div>
+    </div>
+  </div>
+  <p class="viz-boundary"><strong>Current state:</strong> P6 measurement remains active. P7 through P13 are designed but not authorized as implemented phases.</p>
+  <details class="viz-transcript"><summary>Diagram transcript</summary><ol><li>P6 must produce reconstructable measurements before typed state advances.</li><li>P7 and P8 establish governed state and a deterministic action baseline.</li><li>P9 may conclude that no learner is eligible. That result stops the learning branch.</li><li>P10 calibrated prediction is required before learned merit at P11 and bounded planning at P12.</li><li>P13 permits only human-governed challengers with lineage, evaluation, rollback, and deletion support.</li><li>Imagined consequences are decision inputs, not observations. Approved challengers re-enter at measurement.</li></ol></details>
+</figure>

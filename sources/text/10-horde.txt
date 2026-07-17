@@ -1,0 +1,530 @@
+    Horde: A Scalable Real-time Architecture for Learning
+   Knowledge from Unsupervised Sensorimotor Interaction
+
+                                     Richard S. Sutton, Joseph Modayil, Michael Delp
+                                     Thomas Degris, Patrick M. Pilarski, Adam White
+                                  Reinforcement Learning and Artificial Intelligence Laboratory
+                                Department of Computing Science, University of Alberta, Canada
+                                                                 Doina Precup
+                                School of Computer Science, McGill University, Montreal, Canada
+
+
+ABSTRACT                                                                          1.   THE PROBLEM OF EXPRESSIVE AND
+Maintaining accurate world knowledge in a complex and                                  LEARNABLE KNOWLEDGE
+changing environment is a perennial problem for robots and                           How to learn, represent, and use knowledge of the world in
+other artificial intelligence systems. Our architecture for                       a general sense remains a key open problem in artificial intel-
+addressing this problem, called Horde, consists of a large                        ligence (AI). There are high-level representation languages
+number of independent reinforcement learning sub-agents,                          based on first-order predicate logic and Bayes networks that
+or demons. Each demon is responsible for answering a sin-                         are very expressive, but in these languages knowledge is dif-
+gle predictive or goal-oriented question about the world,                         ficult to learn and computationally expensive to use. There
+thereby contributing in a factored, modular way to the sys-                       are also low-level languages such as differential equations
+tem’s overall knowledge. The questions are in the form of                         and state-transition matrices that can be learned from data
+a value function, but each demon has its own policy, re-                          without supervision, but these are much less expressive.
+ward function, termination function, and terminal-reward                          Knowledge that is even slightly forward looking, such as
+function unrelated to those of the base problem. Learning                         ‘If I keep moving, I will bump into something within a few
+proceeds in parallel by all demons simultaneously so as to                        seconds’ cannot be expressed directly with differential equa-
+extract the maximal training information from whatever ac-                        tions and may be expensive to compute from them. There
+tions are taken by the system as a whole. Gradient-based                          remains room for exploring alternate formats for knowledge
+temporal-difference learning methods are used to learn ef-                        that are expressive yet learnable from unsupervised sensori-
+ficiently and reliably with function approximation in this                        motor data.
+off-policy setting. Horde runs in constant time and memory                           In this paper we pursue a novel approach to knowledge
+per time step, and is thus suitable for learning online in real-                  representation based on the notion of value functions and
+time applications such as robotics. We present results using                      on other ideas and algorithms from reinforcement learning.
+Horde on a multi-sensored mobile robot to successfully learn                      In our approach, knowledge is represented as a large number
+goal-oriented behaviors and long-term predictions from off-                       of approximate value functions learned in parallel, each with
+policy experience. Horde is a significant incremental step                        its own policy, pseudo-reward function, pseudo-termination
+towards a real-time architecture for efficient learning of gen-                   function, and pseudo-terminal-reward function. Learning
+eral knowledge from unsupervised sensorimotor interaction.                        systems using multiple approximate value functions of this
+                                                                                  type have previously been explored as temporal-difference
+Categories and Subject Descriptors                                                networks with options (Sutton, Rafols & Koop 2006; Sutton,
+                                                                                  Precup & Singh 1999). Our architecture, called Horde, dif-
+I.2.9 [Artificial Intelligence]: Robotics
+                                                                                  fers from temporal-difference networks in its more straight-
+General Terms                                                                     forward handling of state and function approximation (no
+                                                                                  predictive state representations) and in its use of more effi-
+Algorithms, Experimentation                                                       cient algorithms for off-policy learning (Maei & Sutton 2010;
+                                                                                  Sutton et al. 2009). The current paper also extends prior
+Keywords                                                                          work in that we demonstrate real-time learning on a physi-
+artificial intelligence, knowledge representation, robotics, re-                  cal robot.
+inforcement learning, off-policy learning, real-time, temporal-                      Previous work on the problem of representing a general
+difference learning, value function approximation                                 sense of knowledge while being grounded in and learnable
+                                                                                  from sensorimotor data goes back at least to Cunningham
+Cite as: Horde: A scalable real-time architecture for learning knowledge
+from unsupervised sensorimotor interaction, Richard S. Sutton, Joseph Mo-         (1972) and Becker (1973). Drescher (1991) considered a sim-
+dayil, Michael Delp, Thomas Degris, Patrick M. Pilarski, Adam White, and          ulated robot baby learning conditional probability tables for
+Doina Precup, Proc. of 10th Int. Conf. on Autonomous Agents                       boolean events. Ring (1997) explored continual learning of a
+and Multiagent Systems (AAMAS 2011), Tumer, Yolum, Sonen-                         hierarchical representation of sequences. Cohen et al. (1997)
+berg and Stone (eds.), May, 2–6, 2011, Taipei, Taiwan, pp. 761-768.               explored the formation of symbolic fluents from simulated
+Copyright c 2011, International Foundation for Autonomous Agents and              experience. Kaelbling et al. (2001) and Pasula et al. (2007)
+Multiagent Systems (www.ifaamas.org). All rights reserved.
+
+
+                                                                            761
+explored the learning of relational rule representations in               the same. Another example is optimal control, in which it is
+stochastic domains. All these systems involved learning sig-              common to have costs for each step (e.g., related to energy
+nificant knowledge but remained far from learning from sen-               expenditure) plus a terminal cost (e.g., relating to how far
+sorimotor data. Previous researchers who did learn from                   the final state is from a goal state). In general, a problem
+sensorimotor data include Pierce and Kuipers (1997), who                  may have both a reward function as already formulated and
+learned spatial models and control laws, Oates et al. (2000),             also a terminal-reward function, z : S → R, where z(s) is the
+who learned clusters of robot trajectories, Yu and Ballard                terminal reward received if termination occurs upon arrival
+(2004), who learned word meanings, and Natale (2005), who                 in state s.
+learned goal-directed physical actions. All of these works                   We turn now to formalizing the process of termination.
+learned significant knowledge but specialized on knowledge                In many reinforcement learning problems, particularly non-
+of a particular kind; the knowledge representation they used              episodic ones, it is common to give less weight to delayed
+is not as general as that of multiple approximate value func-             rewards, in particular, to discount them by a factor of γ ∈
+tions.                                                                    [0, 1) for each step of delay. One way to think about dis-
+                                                                          counting is as a constant probability of termination, of 1−γ,
+2. VALUE FUNCTIONS AS SEMANTICS                                           together with a terminal reward that is always zero. More
+                                                                          generally, we can consider there to be an arbitrary termina-
+   A distinctive, appealing feature of approximate value func-
+                                                                          tion function, γ : S → [0, 1], with 1 − γ(s) representing the
+tions as a knowledge representation language is that they
+                                                                          probability of terminating upon arrival in state s, at which
+have an explicit semantics, a clear notion of truth grounded
+                                                                          time a corresponding terminal reward of z(s) would be reg-
+in sensorimotor interaction. A bit of knowledge expressed
+                                                                          istered. The overall return, a random variable denoted Gt
+as an approximate value function is said to be true, or more
+                                                                          for the trajectory starting at time t, is then the sum of the
+precisely, accurate, to the extent that its numerical values
+                                                                          per-step rewards received up until termination occurs, say
+match those of the mathematically defined value function
+                                                                          at time T , plus the final terminal reward received in ST :
+that it is approximating. A value function asks a question—
+what will the cumulative future reward be?—and an approx-                                         T
+                                                                                                  X
+imate value function provides an answer to that question.                               Gt    =           r(Sk ) + z(ST ).            (1)
+The approximate value function is the knowledge, and its                                          k=t+1
+match to the value function—to the actual future reward—
+                                                                          The conventional action-value function Qπ : S × A → R is
+defines what it means for the knowledge to be accurate. The
+                                                                          then defined as the expected return for a trajectory start-
+idea of the present work is that the value-function approach
+                                                                          ing from the given state and action and selecting actions
+to grounding semantics can be extended beyond reward to
+                                                                          according to policy π until terminating according to γ (thus
+a theory of all world knowledge. In this section we define
+                                                                          determining the time of termination, T ):
+these ideas formally for the case of reward and conventional
+value functions (and thereby introduce our notation), and in                 Qπ (s, a) = E[Gt | St = s, At = a, At+1:T −1 ∼ π, T ∼ γ] .
+the next section we extend them to knowledge and general
+value functions.                                                          This expectation is well defined given a particular state-
+   In the standard reinforcement learning framework (Sutton               transition structure for the world (say as a Markov deci-
+& Barto 1998), the interaction between the AI agent and                   sion process). If an AI agent were to possess an approx-
+its world is divided into a sequence of discrete time steps,              imate value function, Q̂ : S × A → R, then it could be
+t = 1, 2, 3, . . ., each corresponding perhaps to a fraction of a         assessed for accuracy according to its closeness to Qπ , for
+second. The state of the world at each step, denoted St ∈ S,              example, according to the expectation of its squared error,
+is sensed by the agent, perhaps incompletely, and used to                 (Qπ (s, a) − Q̂(s, a))2 , over some distribution of state–action
+select an action At ∈ A in response. One time step later                  pairs. In practice it is rarely possible to measure this er-
+the agent receives a real-valued reward Rt+1 ∈ R and a                    ror exactly, but the value function Qπ still provides a useful
+next state St+1 ∈ S, and the cycle repeats. Without loss                  theoretical semantics and ground truth for the knowledge
+of significant generality, we can consider the rewards to be              Q̂. The value function is the exact numerical answer to the
+generated according to a deterministic reward function r :                precise, grounded question ‘What would the return be from
+S → R, with Rt = r(St ).                                                  each state–action pair if policy π were followed?’, and the
+   The focus in conventional reinforcement learning is on                 approximate value function offers an approximate numerical
+learning a stochastic action-selection policy π : S×A → [0, 1]            answer. In this precise sense the value function provides a
+that gives the probability of selecting each action in each               semantics for the knowledge represented by the AI agent’s
+state, π(s, a) = P(At = a|St = s). Informally, a good pol-                approximate value function.
+icy is one that results in the agent receiving a lot of reward               Finally, we note that the value function for a policy is of-
+summed over time steps. For example, in game playing the                  ten estimated solely for the purpose of improving the policy.
+reward might correspond to points won or lost on each turn,               Given a policy π and its value function Qπ , we can con-
+and in a race the reward might be −1 on each time step.                   struct a new deterministic greedy policy π 0 = greedy(Qπ )
+In episodic problems, the agent–world interaction consists                such that π 0 (s, arg maxa Qπ (s, a)) = 1, and the new pol-
+of multiple finite trajectories (episodes) that can terminate             icy is guaranteed to be an improvement in the sense that
+                                                                             0
+in better or worse ways. For example, playing a game may                  Qπ (s, a) ≥ Qπ (s, a) for all s ∈ S and a ∈ A, with equality
+generate a sequence of moves that eventually ends with a                  only if both policies are optimal. Through successive steps of
+win, loss, or draw, with each outcome having a different                  estimation and improvement, a policy that optimizes the ex-
+numerical value, perhaps +1, −1 and 0. A race may be                      pected return can be found. In this way the theory of value
+completed successfully or end in disqualification, two very               functions provides a semantics for goal-oriented knowledge
+different outcomes even if the number of seconds elapsed is               (control) as well as for predictive knowledge.
+
+
+                                                                    762
+3. FROM VALUES TO KNOWLEDGE                                                  “conventional value function” when needed to disambiguate.
+   (GENERAL VALUE FUNCTIONS)                                                 We also drop the ‘pseudo-’ prefix from the question func-
+                                                                             tions when it can be done without ambiguity. In the robot
+   Having made clear how a conventional value function pro-
+                                                                             experiments that we present later there are no privileged
+vides a grounded semantics for knowledge about upcoming                      base problems, so there should be no confusion.
+reward, in this section we show how general value functions
+(GVFs) provide a grounded semantics for a more general
+kind of world knowledge. Using the ideas and notation de-                    4.   THE HORDE ARCHITECTURE
+veloped in the previous section, this is almost immediate.                      The Horde architecture consists of an overall agent com-
+   First note that although the action-value function Qπ is                  posed of many sub-agents, called demons. Each demon is
+conventionally superscripted only by the policy, it is equally               a independent reinforcement-learning agent responsible for
+dependent on the reward and terminal-reward functions, r                     learning one small piece of knowledge about the base agent’s
+and z. These functions could equally well have been consid-                  interaction with its environment. Each demon learns an ap-
+ered inputs to the value function in the same way that π is.                 proximation, q̂, to the GVF, q, that corresponds to the de-
+That is, we might have defined a more general value func-                    mon’s setting of the four question functions, π, γ, r, and z.
+tion, which might be denoted Qπ,r,z , that would use returns                    We turn now to describing Horde’s mechanisms for ap-
+(1) defined with arbitrary functions r and z acting as pseudo-               proximating GVFs with a finite number of weights, and for
+reward function and pseudo-terminal-reward function. For                     learning those weights. In this paper we adopt the standard
+example, suppose we are playing a game, for which the base                   linear approach to function approximation. We assume that
+terminal rewards are z = +1 for winning and z = −1 for los-                  the world’s state and action at each time step, St and At , are
+ing (with a per-step reward of r = 0). In addition to this, we               translated, presumably incompletely via sensory readings,
+might pose an independent question about how many more                       into a fixed-size feature vector φt = φ(St , At ) ∈ Rn where
+moves the game will last. This could be posed as a gen-                      n  |S|. We refer to the set of all features, for all state–
+eral value function with pseudo-reward function r = 1 and                    action pairs, as Φ. In our experiments, the feature vector is
+pseudo-terminal-reward function z = 0. Later in this paper                   constructed via tile coding and thus is binary, φt ∈ {0, 1}n ,
+we consider several more examples from a robot domain.                       with a constant number of 1 features (see Sutton & Barto
+   The second step from value functions to GVFs is to con-                   1998). We also focus on the case where |S| is large, possibly
+vert the termination function γ to a pseudo form as well.                    infinite, but |A| is finite and relatively small, as is common
+This is slightly more substantive because, unlike the rewards                in reinforcement learning problems. These are convenient
+and terminal rewards, which do not pertain to the state evo-                 special cases, but none of them is essential to our approach.
+lution in any way, termination conventionally refers to an                   Our approximate GVFs, denoted q̂ : S × A × Rn → R, are
+interruption in the normal flow of state transitions and a                   linear in the feature vector:
+reset to a starting state or starting-state distribution. For                                    q̂(s, a, θ) = θ>φ(s, a),
+pseudo termination we simply omit this additional implica-
+tion of conventional termination. The real, base problem                     where θP∈ Rn is the vector of weights to be learned, and
+may still have real terminations or it may have no termina-                  v >w = i vi wi denotes the inner product of two vectors v
+tions at all. Yet we may consider pseudo terminations to                     and w.
+have occurred at any time. For example, in a race, we can                       For learning the weights we use recently developed gradient-
+consider a pseudo-termination function that terminates at                    descent temporal-difference algorithms (Sutton et al. 2009,
+the half way point. This is a perfectly well defined problem                 2008; Maei et al. 2009, 2010). These algorithms are unique
+with a value function in the general sense. Or, if we are                    in their ability to learn stably and efficiently with function
+the racer’s spouse, then we may not care about when the                      approximation from off-policy experience. Off-policy expe-
+race ends but rather about when the racer comes home for                     rience means experience generated by a policy, called the be-
+dinner, and that may be our pseudo termination. For the                      havior policy, that is different from that being learned about,
+same world—the same actions and state transitions—there                      called the target policy. To learn knowledge efficiently from
+are many predictive questions that can be defined in the                     unsupervised interaction one seems inherently to face such a
+form of general value functions.                                             situation because one wants to learn in parallel about many
+   Formally, we define a general value function, or GVF, as                  policies—the different target policies π of each GVF—but
+a function q : S × A → R with four auxiliary functional                      of course one can only be behaving according to one policy
+inputs π, γ, r, and z, defined over the same domains and                     at a time.
+ranges as specified earlier, but now taken to be arbitrary                      For a typical GVF, the actions taken by the behavior
+and with no necessary relationship to the base problem’s                     policy will match its target policy only on occasion, and
+reward, terminal-reward, and termination functions:                          rarely for more than a few steps in a row. For efficient
+                                                                             learning, we need to be able to learn from these snippets
+q(s, a; π, γ, r, z) = E[Gt | St = s, At = a, At+1:T −1 ∼ π, T ∼ γ] ,         of relevant experience, and this requires off-policy learning.
+                                                                             The alternative—on-policy learning—would require learn-
+where Gt is still defined by (1) but now with respect to the                 ing only from snippets that are complete in that the ac-
+given functions. The four functions, π, γ, r, and z, are re-                 tions match those of the GVF’s target policy all the way
+ferred to collectively as the GVF’s question functions; they                 to pseudo-termination, a much less common occurrence. If
+define the question or semantics of the GVF. Note that con-                  learning can be done off-policy from incomplete snippets of
+ventional value functions remain a special case of GVFs.                     experience then it can be massively parallel and potentially
+Thus, we can consider all value functions to be GVFs. In                     much faster than on-policy learning.
+the rest of the paper, for simplicity, we sometimes use the                     Only in the last few years have off-policy learning algo-
+expression “value function” to mean the general case, using                  rithms become available that work reliably with function ap-
+
+
+                                                                       763
+proximation and that scale appropriately for real-time learn-
+ing and prediction (Sutton et al. 2008, 2009). Specifically,
+in this work we use the GQ(λ) algorithm (Maei & Sutton
+2010). This algorithm maintains, for each GVF, a second
+set of weights w ∈ Rn in addition to θ and an eligibility-
+trace vector e ∈ Rn . All three vectors are initialized to
+zero. Then, on each step, GQ(λ) computes two temporary
+quantities, φ̄t ∈ Rn and δt ∈ R:
+                       X
+                 φ̄t =   π(St+1 , a)φ(St+1 , a),
+                        a
+
+
+δt = r(St+1 )+(1−γ(St+1 ))z(St+1 )+γ(St+1 )θ>φ̄t −θ>φ(St , At ),
+and updates the three vectors:
+                                                         
+  θt+1 = θt + αθ δt et − γ(St+1 )(1 − λ(St+1 ))(wt>et )φ̄t ,                Figure 1. The Critterbot robotic platform.
+                                                      
+     wt+1 = wt + αw δt et − (wt>φ(St , At ))φ(St , At ) ,
+
+                                           π(St , At )
+         et = φ(St , At ) + γ(St )λ(St )
+                                           b(St , At )
+                                                       et−1 ,               5.   RESULTS WITH HORDE
+where b : S × A → [0, 1] is the behavior policy and λ :
+                                                                                 ON THE CRITTERBOT
+S → [0, 1] in an eligibility-trace function which determines                   To evaluate the effectiveness of the Horde architecture, we
+the rate of decay of the eligibility traces as in the TD(λ)                 deployed it on the Critterbot, a custom-built mobile robot
+algorithm (Sutton 1988). Note that the per-time-step com-                   (Figure 1). The Critterbot has a comma-shaped frame with
+putation of this algorithm scales linearly with the number of               a ‘tail’ that facilitates object interaction and is driven by
+features, n. Moreover, if the features are binary, then with a              three omni-directional wheels separated by 120 degrees. A
+little care the per-time-step complexity can be kept a small                diverse set of sensors are deployed on the top of the robot,
+multiple of the number of 1 features.                                       including sensors for ambient light, heat, infrared light, mag-
+   The approximation that will be found asymptotically by                   netic fields, and sound. Another batch of sensors captures
+the GQ(λ) algorithm depends on the feature vectors Φ, the                   proprioceptive information including battery voltages, ac-
+behavior policy b, and the eligibility-trace function λ. These              celeration, rotational velocity, motor velocities, motor cur-
+three are collectively referred to as the answer functions. In              rents, motor temperatures, and motor voltages. The robot
+this paper’s experiments we always used constant λ, and all                 can detect nearby obstacles with ten infrared proximity sen-
+demons shared the same Φ and b. Finally, we note that                       sors distributed along its sides and tail. The robot has been
+Maei and Sutton defined a termination function, β, that is                  designed to withstand the rigors of reinforcement learning
+of the opposite sense as our γ; that is, β(s) = 1 − γ(s).                   experiments; it can drive into walls for hours without dam-
+This is purely a notational difference and does not affect the              age or burning out its motors, it can dock autonomously
+algorithm in any way.                                                       with its charging station, and it can run continuously for
+   We can think of the demons as being of two kinds. A                      twelve hours without recharging.
+demon with a given target policy, π, is called a predic-                       The Critterbot’s sensors provide useful information about
+tion demon, whereas a demon whose target policy is the                      its interaction with the world, but this information can be
+greedy policy with respect to its own approximate GVF                       challenging to model explicitly. For example, the sensor
+(i.e., π = greedy(q̂), or π(s, arg maxa q̂(s, a, θ)) = 1) is called         readings from the magnetometer may be influenced by the
+a control demon. Control demons can learn and represent                     operation of data servers in the next room, and the ambient
+how to achieve goals, whereas the knowledge in prediction                   light sensors are affected by natural daylight, indoor flores-
+demons is better thought of as declarative facts. One way                   cent lights, shadows from looming humans, and reflections
+in which the demons are not completely independent is that                  from walls. Manually modeling these interactions is difficult
+a prediction demon can reference the target policy of a con-                and potentially futile. The Horde architecture presents an
+trol demon. For example, in this way one could ask ques-                    alternative wherein each demon autonomously learns a little
+tions such as ‘If I follow this wall as long as I can, will my              bit about the relationships among the sensors and actuators
+light sensor then have a high reading?’. Demons can also                    from unsupervised experience.
+use each others’ answers in their questions (as in temporal-                   We performed a series of experiments to examine how well
+difference networks). This allows one demon to learn a                      the architecture supports learning. In each experiment, the
+concept such as ‘near an obstacle,’ say as the probabil-                    observations and actions were tiled to form a state–action
+ity of a high bump-sensor reading within a few seconds of                   feature representation Φ. A discrete set of actions were se-
+random actions, and then a second demon to learn some-                      lected, matching the formulation of the GQ(λ) algorithm.
+thing based on this, such as ‘If I follow this wall to its                  With these choices, the entire architecture operates in con-
+end, will I then be near an obstacle?’ by using the first                   stant time per step. We have run the Horde architecture in
+demon’s approximate GVF in its terminal-reward function                     real-time with thousands of demons using billions of binary
+(e.g., z(s) = maxa q̂(s, a, θfirst demon )).                                features of which a few thousand were active at a time, using
+                                                                            laptop computers.
+
+
+                                                                      764
+Figure 2. Accurately predicting time-to-obstacle.                      Figure 3. Accurately tracking time-to-stop. The
+The robot was repeatedly driven toward a wall at a con-                robot was repeatedly rotated up to a standard wheel speed,
+stant wheel speed. For each of three regions of the sensor             then switched to a policy that always took the stop action,
+space, for each time step spent in that region , we plot the           on three different floor surfaces. Shown is the prediction q̂
+demon prediction q̂ on that step (bold line) and the actual            made on visits to a region of high velocity while stopping
+return from that step (thin line).                                     (bold line) together with the actual return from that visit
+                                                                       (thin line). The floor surface was changed after visits 338
+                                                                       and 534.
+
+
+
+5.1 Subjective prediction experiments
+   Our first two experiments dealt with Horde’s ability to             functions were λ(s) = 0.4, ∀s ∈ S, and Φ = a single tiling
+answer subjectively posed predictive questions. Figures 2              into twenty-six regions of the front IR sensor. The GQ(λ)
+and 3 show results on the Critterbot with instances of the             step sizes were αθ = 0.3 and αw = 0.00001. As shown in
+Horde architecture each with a single prediction demon. The            Figure 2, this demon learned to accurately predict the return
+specific questions posed are ones that might be useful in en-          (time steps to impact) for each range of its sensors.
+suring safety: ‘How much time do I have before hitting an                 Figure 3 demonstrates a demon’s ability to accurately pre-
+obstacle?’ and ‘How much time do I need to stop?’. In                  dict stopping times on different surfaces. Shown is the pre-
+both cases accurate predictions were made, and in the lat-             diction q̂ made on visits to a region of high velocity while
+ter case they were adapted so as to remain accurate as the             stopping (bold line) together with the actual return from
+experiment was changed from stopping on carpet, to stop-               that visit (thin line). For this predictive question, we de-
+ping when suspended in the air, to stopping on a wood floor.           fined a single demon that predicts the number of timesteps
+The time step used in these experiment was approximately               until one of the robot’s wheels approaches zero velocity (i.e.,
+30ms in length.                                                        comes to a complete stop) under current environmental con-
+   Figure 2 shows a comparison between predicted and ob-               ditions. The robot’s behaviour policy was to alternate at
+served time steps needed to reach obstacles when driving               fixed intervals between spinning at full speed and resting.
+forward. Shown are the demon predictions q̂ on each step               The floor surface, and thus the nature of the stopping prob-
+(bold line) for each time step spent in a region of the sensor         lem, was changed after visits 338 and 534.
+space (a visit), and the actual return from that step (thin               The question functions for this demon were: π(s, stop) =
+line). The prediction was learned from a behaviour policy              1, r(s) = 1, z(s) = 0, ∀s ∈ S, and γ(s) = 0 if the wheel’s
+that cycled between three actions: driving forward, reverse,           velocity sensor was below a fixed threshold, else γ(s) = 1.
+and resting. This is plotted for each of three regions of the          The remaining answer functions were λ(s) = 0.1, ∀s ∈ S,
+sensor space: IR=190–199, IR=210–219, and IR=230–239.                  and Φ = a single tiling into eight regions of the wheel’s
+These represent three different value ranges of the Critter-           velocity sensor. The GQ(λ) step sizes were αθ = 0.1 and
+bot’s front IR proximity sensor.                                       αw = 0.001. As illustrated in Figure 3, this demon learned
+   The question functions for this demon were: π(s, forward)           to correctly predict the return (time steps to stopping) on
+= 1, r(s) = 1, z(s) = 0, ∀s ∈ S, and γ(s) = 0 if the value             carpet, then adapted its prediction when the environment
+of the Critterbot’s front-pointing IR proximity sensor was             changed to air and then to wood flooring.
+over a fixed threshold, else γ(s) = 1. The remaining answer
+
+
+
+
+                                                                 765
+Figure 4. Illustration of policies learned by four control demons in the spinning experiment. The first panel
+shows the standard starting position, and the other four panels show the motions from that position produced when control
+was given to one of the eight learned demon policies each tasked to maximize a different sensor. By maximized sensor: IR9)
+Robot quickly rotates clockwise and stops in the position that maximizes the IR proximity sensor on the side of the robot’s
+tail; IRO) Robot quickly rotates counterclockwise, overshoots a bit, then settles in a position that maximizes the proximity
+sensor between the robot’s ‘eyes’; MAGX) Robot rotates clockwise and stops at a position that maximizes the magnetic x-axis
+sensor; VEL) Robot spins continuously, maximizing the wheel velocity sensor.
+
+
+
+
+5.2 Off-policy learning of multiple
+
+
+
+
+                                                                              Average Reward per Time Step
+                                                                                                              1
+    spinning control policies
+   Our third experiment examined whether control demons                                                      0.8        Vel
+can learn policies in parallel while following a random be-
+havior policy, in other words, whether the demons can learn                                                         MagX
+
+off-policy, a crucial ability for the scalability of the architec-                                           0.6
+                                                                                                                        Temp
+ture. The action set in this experiment was {rotate-right,                                                                         IR7
+                                                                                                                        IR0
+rotate-left, stop}. The behavior policy was to randomly                                                      0.4    IR9
+select one of the three actions, with a bias (50% probability)                                                        IR2
+toward repeating the action taken on the previous time step.
+                                                                                                             0.2                Beacon
+The result of this behavior policy was that the robot would
+spin in place in both directions with a variety of speeds and
+durations over time. The state space was represented with                                                      0   10                    50            100
+four overlapping joint tilings across three sensors: the mag-                                                                 Time Steps (thousands)
+netometer, one of the IR sensors, and the velocity of one                  Figure 5. Learning curves for eight control demons learn-
+of the wheels. Each sensor was divided into eight regions                  ing off-policy in the spinning experiment. From extensive
+for the tilings, resulting in a total of 3 × 4 × 83 = 6144                 experience spinning, eight control demons learned different poli-
+binary features. One additional feature was provided as a                  cies each maximizing a different sensor. The graph shows the
+bias unit (always =1), and three additional binary features                performance of the policies, gathered in special on-policy evalu-
+                                                                           ation sessions during which learning was turned off. All demons
+were used to encode the previous action. The time step cor-                learned to perform near optimally. Rewards were scaled to the
+responded to approximately 100ms. The other parameters                     range [0, 1], but because the beacon light flashes on and off, its
+were αθ = 0.1, αw = 0.001, and λ(s) = 0.4, ∀s ∈ S. Learn-                  maximal average was 0.5.
+ing was done online, but the data was also saved so that the
+whole learning process could be repeated without using the
+robot if desired (this is one of the advantages of an off-policy
+learning ability).
+   In this experiment we ran eight control demons in par-                  repeated this for each demon ten times from each of three
+allel for 100,000 time steps of off-policy learning with ac-               initial starting positions (angles) to produce 30 measures of
+tions selected according to the behavior policy. Each demon                the effectiveness of each demon’s policy at that point in the
+was tasked with learning how to maximize a different sensor                training. These numbers were averaged together to produce
+value. That is, their question functions were π = greedy(q̂)               the learning curves shown in Figure 5.
+and, for all s ∈ S, γ(s) = 0.98, z(s) = 0, and r(s) = the                     Examples of the final learned behavior from four of the
+value of one of eight sensors approximately normalized to a                demons are shown in Figure 4. These photos show typical
+0 to 1 range. The eight sensors used as rewards were four                  behavior, which in the case of all eight demons appeared to
+of the IR proximity sensors, the magnetometer, the veloc-                  successfully maximize the targeted sensor. In separate runs
+ity sensor for one of the wheels, one of the thermal sensors,              we found that it would take approximately 25,000 steps each
+and an IR beacon sensor for the charging station. To ob-                   to learn similarly competent control policies for a single de-
+jectively measure the quality of the policies learned by the               mon while behaving according to its policy as it was learned
+eight demons, we occasionally interrupted learning to eval-                (on-policy training). In only four times longer, we learned
+uate them on-policy. That is, with learning turned off, the                eight demons in parallel, and could potentially have learned
+robot followed one of the eight learned demon policies for                 thousands or millions more using off-policy learning.
+250 time steps and we measured the demon’s return. We
+
+
+                                                                     766
+                                                                                                                                               Target Policy
+
+
+
+
+                                                                                          Front Light Sensor (Light0)
+                                                                                                                  1000
+
+                                                                                                                        800
+
+                                                                                                                        600
+
+                                                                                                                        400
+
+                                                                                                                        200
+                                                                                                                                          Behavior Policy
+                                                                                                                          0
+                                                                                                                              0   1   2    3    4   5   6   7   8
+                                                                                                                                      Time (Minutes)
+Figure 6. Learning light-seeking behavior from random behavior. Shown are superimposed images of robot positions:
+Left) In testing, the robot under control of the demon policy turns and drives straight to the light source at the bottom of
+the image; Middle) Under control of the random behavior policy for the same amount of time, the robot instead wanders all
+over the pen; Right) Light sensor readings averaged over seven such pairs of runs, showing much higher values for the learned
+target policy.
+
+
+
+5.3 Off-policy learning of light-seeking                                6.   CONCLUSION
+   A final experiment examined whether a control demon                     The Horde architecture is an experiment in knowledge rep-
+could learn a goal-directed policy when given a much greater            resentation and learning built upon ideas and algorithms
+breadth of experience. In particular, we chose question func-           from reinforcement learning. The approach is to express
+tions corresponding to the goal of maximizing the near-term             knowledge in the form of generalized value functions (GVFs)
+value of one of the light sensors: π = greedy(q̂), γ(s) = 0.9,          and thereby ground its semantics in sensorimotor data. This
+z(s) = 0, r(s) = a scaled reading from the front light sen-             approach is promising because 1) value functions make it
+sor. The behavior policy was to pick randomly from the set              possible to capture temporally extended predictive and goal-
+{+10, −10, 0}3 interpreted as velocities for the robot’s three          oriented knowledge, 2) a large amount of important knowl-
+wheels, for a total of 27 possible actions. The state space             edge is of this form, 3) conventional knowledge representa-
+was represented with 32 individual tilings over each of the             tions of the grounded type (such as differential equations)
+four directional light sensors, where each tile covered about           have difficulty representing knowledge of this form, and 4)
+1/8th of the range. With the addition of a bias unit, this              conventional methods that can capture this kind of knowl-
+made for a total of 27 × (32 × 4 × 8 + 1) = 27, 675 binary              edge (high-level, symbolic methods such as rules, operators,
+features, of which 32 × 4 + 1 = 129 were active on each time            and production systems) are not as grounded and therefore
+step. The time step corresponded to approximately 500ms.                not as learnable as value functions. Although value func-
+   Using the random behavior policy, we collected a training            tions have always been potentially learnable, only recently
+set of 61,200 time steps (approximately 8.5 hours) with a               have scalable learning methods become available that make
+bright light at nearly floor level on one side of the pen. Dur-         it practical to explore the idea of GVFs with off-policy learn-
+ing this time the robot wandered all over the pen in many               ing and function approximation. This work presents a first
+orientations. We trained the control demon off-line and off-            look at the application and interpretation of GVFs in an
+policy in two passes over the training set. To assess what              architecture with parallel off-policy learners.
+had been learned, we then placed the robot in the middle of                In this paper we have focused on representing and learn-
+the pen facing away from the light and gave control to the              ing knowledge as GVFs, and as such we have made only
+demon’s learned policy. The robot would typically turn im-              suggestive comments about how such knowledge could be
+mediately and drive toward the light, as shown in the first             used. Although this is an important limitation of our work,
+panel of Figure 6. This result demonstrates that demons                 we believe that it is an appropriate way to break down the
+can learn effective goal-directed behavior from substantially           problem. The issues in learning and representation with
+different training behavior.                                            GVFs that we address here are non-trivial and have not been
+   Together, our results show that the Horde architecture can           adequately addressed before—certainly not in an embodied,
+be applied to robot systems to learn potentially useful bits of         robotic form. In addition, reinforcement-learning ideas such
+knowledge in real-time from unsupervised experience. The                as value functions are already closely connected to known
+approach works across a range of feature representations,               action-selection and planning methods; it is not a great leap
+parameters, questions, and goals. The robot is able to learn            to imagine several ways in which GVFs could be used to gen-
+bits of knowledge that could serve as useful components for             erate and improve behavior. We have briefly demonstrated
+solving more complex tasks.                                             some of these, such as passing control to the learned pol-
+                                                                        icy of single demons (e.g., the sensor-maximization demons
+                                                                        in Section 5.2 and the light-seeking demon in Section 5.3),
+                                                                        and indicated how several demons could be combined to
+
+
+                                                                  767
+modulate an existing policy (e.g., varying behavior based             Natale, L. (2005). Linking action to perception in a hu-
+on impact and stopping time predictions as suggested by                   manoid robot: A developmental approach to grasping.
+Section 5.1). A rich and varied collection of demons and                  MIT PhD thesis.
+questions, as made possible by the Horde architecture, al-            Oates, T., Schmill, M. D., Cohen, P. R. (2000). A method
+lows for a broad set of fusions of this kind. We have not                 for clustering the experiences of a mobile robot that ac-
+developed here the natural possibility of using GVFs to rep-              cords with human judgments. Proceedings AAAI, 846–
+resent multi-scale policy-contingent models of the world’s                851, AAAI/MIT Press.
+dynamics (option models; Sutton, Precup & Singh 1999),
+and then using the models for planning as in dynamic pro-             Pasula, H., Zettlemoyer, L., Kaelbling L. (2007). Learning
+gramming, Monte Carlo tree search (see Chaslot 2010), or                  symbolic models of stochastic domains. Journal of Ar-
+Dyna architectures (Sutton 1990). This is another natural                 tificial Intelligence Research 29:309–352.
+direction for future work.                                            Pierce, D. M., Kuipers, B. J. (1997). Map learning with un-
+                                                                          interpreted sensors and effectors. Artificial Intelligence
+                                                                          92:169–227.
+7. ACKNOWLEDGMENTS
+                                                                      Ring, M. B. (1997). CHILD: A first step toward continual
+  The authors are grateful to Anna Koop, Mark Ring, Hamid
+                                                                          learning. Machine Learning 28:77–104.
+Maei, and Chris Rayner for insights into the ideas presented
+in this paper. We also thank Michael Sokolsky and Marc                Sutton, R. S. (1988). Learning to predict by the method of
+Bellemare for assistance with the design, creation, and main-             temporal differences. Machine Learning 3:9–44.
+tenance of the Critterbot. This research was supported by             Sutton, R. S. (1990). Integrated architectures for learn-
+iCORE and Alberta Ingenuity, both part of Alberta Inno-                   ing, planning, and reacting based on approximating dy-
+vates – Technology Futures, by the Natural Sciences and                   namic programming. In Proceedings of the Seventh In-
+Engineering Research Council of Canada, and by MITACS.                    ternational Conference on Machine Learning, pp. 216–
+                                                                          224. Morgan Kaufmann, San Mateo, CA.
+8. REFERENCES                                                         Sutton, R. S., Barto, A. G. (1998). Reinforcement Learning:
+                                                                          An Introduction. MIT Press.
+Becker, J. D. (1973). A model for the encoding of experi-
+    ential information. In Computer Models of Thought and             Sutton, R. S., Maei, H. R., Precup, D., Bhatnagar, S., Sil-
+    Language, Schank, R. C., Colby, K. M., Eds. W. H. Free-               ver, D., Szepesvari, Cs., Wiewiora, E. (2009). Fast
+    man and Company.                                                      gradient-descent methods for temporal-difference learn-
+                                                                          ing with linear function approximation. In Proceedings
+Chaslot, G. M. J-B. (2010). Monte-Carlo tree search. PhD                  of the 26th International Conference on Machine Learn-
+   thesis, Dutch Research School for Information and Knowl-               ing, Montreal, Canada.
+   edge Systems.
+                                                                      Sutton, R. S., Precup D., Singh, S. (1999). Between MDPs
+Cohen, P. R., Atkin, M. S., Oates, T., Beal, C. R. (1997).                and semi-MDPs: A framework for temporal abstrac-
+   Neo: Learning conceptual knowledge by sensorimotor                     tion in reinforcement learning. Artificial Intelligence
+   interaction with an environment. In Agents ’97, Marina                 112:181–211.
+   del Rey, CA. ACM.
+                                                                      Sutton, R. S., Rafols, E. J., Koop, A. (2006). Temporal
+Cunningham, M. (1972). Intelligence: Its Organization and                 abstraction in temporal-difference networks. Advances
+   Development. Academic Press.                                           in Neural Information Processing Systems 18.
+Drescher, G. L. (1991). Made-Up Minds: A Constructivist               Sutton, R. S., Szepesvári, Cs., Maei, H. R. (2008). A conver-
+    Approach to Artificial Intelligence. MIT Press, Cam-                  gent O(n) algorithm for off-policy temporal-difference
+    bridge, MA.                                                           learning with linear function approximation. Advances
+Kaelbling, L. P., Oates, T., Hernandez, N., Finney, S. (2001).            in Neural Information Processing Systems 21.
+    Learning in worlds with objects. Working Notes of the             Yu, C., Ballard, D. (2004). A multimodal learning interface
+    AAAI Stanford Spring Symposium on Learning Grounded                   for grounding spoken language in sensory perceptions.
+    Representations.                                                      ACM Transactions on Applied Perception 1:57–80.
+Maei, H. R., Sutton, R. S. (2010). GQ(λ): A general gradi-
+   ent algorithm for temporal-difference prediction learn-
+   ing with eligibility traces. In Proceedings of the Third
+   Conference on Artificial General Intelligence, Lugano,
+   Switzerland.
+Maei, H. R., Szepesvári, Cs., Bhatnagar, S., Precup, D.,
+   Silver, D., Sutton, R. S. (2009). Convergent temporal-
+   difference learning with arbitrary smooth function ap-
+   proximation. In Advances in Neural Information Pro-
+   cessing Systems 22, Vancouver, BC. MIT Press.
+Maei, H. R., Szepesvári, Cs., Bhatnagar, S., Sutton, R. S.
+   (2010). Toward off-policy learning control with function
+   approximation. In Proceedings of the 27th International
+   Conference on Machine Learning, Haifa, Israel.
+
+
+                                                                768
+

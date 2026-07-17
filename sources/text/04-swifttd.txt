@@ -1,0 +1,1662 @@
+RLJ | RLC 2024
+
+
+
+SwiftTD: A Fast and Robust Algorithm
+for Temporal Difference Learning
+      Khurram Javed                  Arsalan Sharifnassab                Richard S. Sutton
+      kjaved@ualberta.ca             sharifna@ualberta.ca                rsutton@ualberta.ca
+                           Alberta Machine Intelligence Institute (Amii)
+                      Department of Computing Science, University of Alberta
+                                      Edmonton, Canada
+
+
+                                             Abstract
+
+        Learning to make temporal predictions is a key component of reinforcement learn-
+        ing algorithms. The dominant paradigm for learning predictions from an online
+        stream of data is Temporal Difference (TD) learning. In this work we introduce
+        a new TD algorithm—SwiftTD—that learns more accurate predictions than exist-
+        ing algorithms. SwiftTD combines True Online TD(λ) with per-feature step-size
+        parameters, step-size optimization, a bound on the update to the eligibility vector,
+        and step-size decay. Per-feature step-size parameters and step-size optimization im-
+        prove credit assignment by increasing the step-size parameters of important signals
+        and reducing them for irrelevant signals. The bound on the update to the eligi-
+        bility vector prevents overcorrections. Step-size decay reduces step-size parameters
+        if they are too large. We benchmark SwiftTD on the Atari Prediction Benchmark
+        and show that even with linear function approximation it can learn accurate pre-
+        dictions. We further show that SwiftTD performs well across a wide range of its
+        hyperparameters. Finally, we show that SwiftTD can be used in the last layer of
+        neural networks to improve their performance.
+
+
+1   Temporal Difference Learning for Learning to Predict
+
+Algorithms that can learn to predict the future are useful. Predicting the future is essential for sound
+decision-making, planning, and reasoning. An agent that wants to take the best action must be able
+to predict the values of different actions. Predicting the future is also a way to encode knowledge
+about the world. Unlike supervised learning which requires ground-truth labels, predictions can be
+learned solely from experience which makes predictive knowledge scalable.
+A common issue when learning predictive knowledge is dealing with delayed feedback. Many
+predictions—such as will it rain in two hours?—require waiting for the predicted outcome to hap-
+pen before the ground truth is available. The naive way to learn such predictions is to store the
+agent’s experience and wait for the outcome. This scales poorly. An alternative is to use Temporal
+Difference (TD) learning and eligibility traces (Sutton, 1988).
+TD learning is an online and scalable mechanism for learning predictive knowledge. It is also a
+crucial building block of many reinforcement learning algorithms, such as Sarsa(λ) (Rummery &
+Niranjan, 1994), Q-learning (Watkins & Dayan, 1992), PPO (Schulman et al., 2017), and Actor-
+Critic (Konda & Tsitsiklis, 1999). Improving TD learning has the potential to improve all these
+algorithms.
+Existing algorithms for TD learning can be ineffective for learning incrementally and quickly. With
+existing algorithms, we are forced to make one of the following three unsatisfactory choices. First,
+we could learn with a small step-size parameter over a long period. This results in stable but slow
+learning. Second, we could attempt to learn with a large step-size parameter. Doing so could result
+RLJ | RLC 2024
+
+
+                                    SwiftTD                                                  True Online TD(λ)
+              2.0
+                        Atlantis
+
+
+              1.0
+
+
+
+             0.0
+                        Pong
+                                                                          Ground truth
+             0.8
+
+
+              0.4                                                                        Prediction
+
+
+Prediction   0.0
+
+              2.0 SpaceInvaders
+
+
+              1.0
+
+
+             0.0                      Prediction
+
+              1.0
+                    Pooyan                                         Ground truth
+             0.6
+
+              0.2
+
+             -0.2
+                    t                               t + 3000   t                                                 t + 3000
+
+                                   Time step                                                    Time step
+
+Figure 1: Predictions made by True Online TD(λ) and SwiftTD after learning for two hours of
+gameplay on Atari games. The gray dotted lines show the ground-truth returns. SwiftTD learned
+significantly more accurate predictions than True Online TD(λ). In some games—Pong, Pooyan—
+the predictions were near perfect. Even in more difficult games, like SpaceInvaders, the predictions
+anticipated the onset rewards.
+
+
+
+
+in faster learning but risks divergence. Third, we could learn with a small step-size parameter but
+use every data point in multiple updates (e.g., by using a replay buffer). The third choice allows
+sample efficient and robust learning and is used by popular Deep-RL algorithms (e.g., see Mnih et al.,
+2015 and Schulman et al., 2017). However, doing multiple updates is computationally wasteful and
+leads to poor performance when learning in big worlds (Javed & Sutton, 2024). Moreover, requiring
+multiple updates for learning makes agents less reactive—feedback is not reflected in predictions and
+behaviors immediately.
+Our goal with SwiftTD was to create a fourth option. A TD learner that could learn quickly, did
+not diverge, and did not require multiple updates to learn from feedback. Such an algorithm would
+allow a learner to learn as it is experiencing the data stream and remove the need for storing and
+replaying data.
+Over two years we discovered three ideas that, when combined with True Online TD(λ), achieved
+our goal. Neither of the ideas was sufficient on its own to enable fast and robust learning. It is their
+unique combination that made SwiftTD work well.
+The three ideas are: 1) step-size optimization for per-feature step-size parameters, 2) A bound on
+the increment to the eligibility vector to prevent overcorrections, and 3) a mechanism to selectively
+decay the step-size parameters if they are too large. Before we introduce the three ideas in detail,
+we provide a brief background of two algorithms that our ideas build upon.
+
+
+
+
+2     Background
+
+
+SwiftTD builds on two existing algorithms—True Online TD(λ) (Van Seijen et al., 2016) and In-
+cremental Delta-bar Delta (IDBD) (Sutton, 1992). True Online TD(λ) uses λ-returns as targets for
+learning.
+RLJ | RLC 2024
+
+
+2.1   The λ-return
+
+The λ-return is a form of multistep bootstrapped return that combines n-step returns for all n. The
+λ-return is defined as:
+                                                 ∞
+                                     λ def
+                                                X
+                                   Gt = (1 − λ)     λn−1 Gt:t+n ,                                (1)
+                                                   n=1
+
+where :
+                                def
+                         Gt:t+n = rt+1 + γrt+2 + · · · + γ n−1 rt+n + γ n vt+n .                  (2)
+Here vt+n is the agent’s estimate of the sum of future discounted rewards at time t + n. λ-returns
+are unique because eligibility traces provide a computationally efficient mechanism to learn from
+them.
+The simplest algorithm for learning with λ-returns is TD(λ) (Sutton, 1988). The weight updates
+done by TD(λ), however, are not exactly the same as an algorithm learning directly from λ-returns;
+they are only a good approximation when the step-size parameter is small.
+
+2.2   True Online TD(λ)
+
+True Online TD(λ) fixes the approximation error of TD(λ) and exactly matches the Online λ-return
+algorithm (Sutton & Barto, 2018) which does not use eligibility traces. Van Seijen et al. (2016)
+showed that True Online TD(λ) performs better than TD(λ) when learning with a large step-size
+parameter.
+In later sections, we will show that using True Online TD(λ) instead of TD(λ) is crucial to achieving
+robust learning from large step-size parameters.
+
+2.3   Incremental Delta-bar Delta (IDBD)
+
+IDBD is an algorithm for meta-learning per-feature step-size parameters for linear regression. It
+uses gradient-based meta learning and incrementally approximates the gradients using forward-view
+differentiation (Williams & Zipser, 1989). Intuitively, IDBD increases the step-size parameters of
+features that generalize well to future examples and reduces them for features that generalize poorly.
+IDBD is fundamentally different from popular adaptive step-size algorithms such as RMSProp (Tiele-
+man & Hinton, 2012) and Adam (Kingma & Ba, 2015). Degris et al. (2024) argued that IDBD is
+doing step-size optimization when adapting the step-size parameters as opposed to RMSProp (Tiele-
+man & Hinton, 2012), which is doing step-size normalization. They articulated the difference using a
+simple problem where IDBD adapted the step-size parameters to optimize a loss whereas RMSProp
+ignored the loss landscape when adapting the step-size parameters.
+
+3     Formulating the Problem of Temporal Predictions
+
+Our prediction problem consists of observations and predictions. The agent perceives an observation
+vector ϕt ∈ Rn at time step t and makes a scalar prediction vt . The target for evaluating the
+prediction is computed by summing the future values of a scalar called the cumulant. The cumulant
+can be any scalar component of the observation vector. A common choice for the cumulant is the
+reward signal.
+Performance on our prediction problem is measured by the lifetime error. Let rt , a component of
+ϕt , be the cumulant at time t. The lifetime error is defined as:
+                                                                         2
+                                                T          T
+                                             1 X         X
+                        Lifetime error(T ) =        vt −       γ j−t−1 rj  ,                     (3)
+                                             T t=1       j=t+1
+RLJ | RLC 2024
+
+
+where T is lifetime of the agent and γ is the discount factor. T and γ are part of the problem
+definition. The lifetime error captures not only the quality of the solution discovered by the agent
+at the end of learning, but also how quickly the agent finds the solution.
+The lifetime error metric differs from the popular paradigm of splitting the data into disjoint train
+set and test set. Splitting the data is important in offline learning settings where the learner has
+access to the complete data set. It is unnecessary in online learning settings where the agent is
+evaluated on predictions made before getting the ground truth.
+Before introducing the three ideas behind SwiftTD, we present a prediction benchmark in the next
+section that we use to explain the three ideas.
+
+4     The Atari Prediction Benchmark
+
+The Atari Prediction Benchmark (Javed et al., 2023) is a suite of prediction problems. It is built on
+the Arcade Learning Environment (ALE) (Bellemare et al., 2013), a collection of Atari 2600 games.
+In each game, a player can take up to 18 discrete actions with the goal to maximize the score.
+The Atari Prediction Benchmark constructs prediction problems from ALE by picking actions using
+pre-trained Rainbow-DQN (Hessel et al., 2018) policies taken from the model zoo of Chainer-RL
+(Fujita et al., 2021).
+To convert the Atari Prediction Benchmark into a set of temporal prediction problems, as defined
+in Section 3, we have to specify the observation vector, the cumulant, the discount factor γ, and the
+lifetime of the agent (T ) for each game.
+We construct the observation vector of the agent by preprocessing the game frame and turning
+it into a binary valued vector as explained in the next subsection. We generate the cumulant by
+preprocessing the reward given by the Arcade Learning Environment. A positive reward from ALE
+sets the cumulant to +1, and a negative reward sets it to -1. The cumulant is zero if the reward is
+zero. We use γ = 0.98 for all games. For all experiment, we set the lifetime to be 210,000. This
+translates to roughly 2 hours of gameplay at 30 frames per second.
+
+4.1   Constructing the feature vector from the game frame
+
+The Atari game frame is a tensor of dimensions 210 × 160 × 3. Every component of this tensor is
+a scalar in the range [0, 255].
+In the preprocessing steps, we first resize the frame to 105 × 80 × 3. We convert each of the three
+channels in the resized frame to a tensor of dimensions 105 × 80 × 8 by performing a lossy one-hot
+coding to the value of each pixel. Pixel values from 0 to 31 set the first channel to one and the
+remaining seven to zero, values from 32 to 63 set the second channel to one and the rest to zero, and
+so on. Figure 2 (a) illustrates the binning process with a simple example and Figure 2 (b) shows
+the binning process applied to a frame of the game Freeway.
+The binning process gives us three tensors of dimensions 105 × 80 × 8. We stack them to get
+a tensor of dimensions 105 × 80 × 24 and flatten it to get a vector with 201,600 binary valued
+components. We then append the previous one-hot coded action (a vector with 18 components) and
+the cumulant to the 201,600 length vector to get the final feature vector with 201,619 components.
+We use the Atari Prediction Benchmark with the above-mentioned preprocessing to compare different
+algorithms in all experiments except in Section 7, where we use a convolutional network to transform
+the 105 × 80 × 24 tensor into a vector.
+
+5     Three Ideas for Fast and Robust TD Learning
+
+SwiftTD is a combination of three ideas—step-size optimization for per-feature step-size parame-
+ters, a bound on the update to the eligibility vector, and step-size decay for per-feature step-size
+RLJ | RLC 2024
+
+
+      120   84    140
+
+      255   44 230
+
+      179   0     201
+
+      3 x 3 image
+
+
+
+
+        Channel 1
+
+
+
+
+        Channel 2
+   Binary features            Game frame                                  Binary features after binning
+
+            (a)                                                (b)
+
+
+Figure 2: (a) A simplified example of the binning step with a 3 × 3 image. We transform the image
+into a binary valued tensor by binning the value of the pixel into two channels. Pixel values from 0
+to 127 are binned into the first channel, and 128 to 255 into the second channel. (b) The binning
+process applied to a real frame on the game Freeway. In our experiments, the agent learns from the
+binary features generated by the binning process.
+
+
+parameters. In the following subsections, we introduce each idea separately. We then combine them
+to develop SwiftTD in the next section.
+Each agent in our algorithms is parameterized by a weight vector w ∈ Rn and makes predictions by
+linearly combining the features with the weights as:
+                                                  n
+                                                  X
+                                           vt =         wt−1 [i]ϕt [i],                                   (4)
+                                                  i=1
+
+where ϕt [i] is the ith component of ϕt . The time index for the weight vector is t − 1 because the
+prediction is made before the weight vector is updated using ϕt .
+
+5.1     Idea 1: TD Learning with Step-size Optimization
+
+An immediate implication of our goal to learn quickly in a single update is that we must do large
+updates to the parameters. At the same time, an implication of being robust is that we must not
+do large updates to weights associated with noisy or irrelevant features. The two requirements are
+at odds if we limit ourselves to using a scalar step-size parameter. However, if we allow the agent to
+have different step-size parameters for different weights, both requirements could be simultaneously
+satisfied.
+If we commit to using different step-size parameters for different weights, the next important question
+is how to set the parameters. We can no longer set them manually as the agent can have millions
+of weights. A viable option is to learn the step-size parameters from experience.
+Using learnable per-feature step-size parameters is precisely the first key idea behind SwiftTD. To
+learn them, we parameterize the step-size parameters with a vector β ∈ Rn and use α[i] = eβ[i] in
+weight updates.
+We can learn the step-size parameter β[i] by updating it as:
+                                                                           2
+                                                     θ ∂ vt − Gλt                                         (5)
+                                βt [i] = βt−1 [i] − β[i]                        ,
+                                                   e      ∂β[i]
+RLJ | RLC 2024
+
+
+                                                                 TD(λ) with Step-size Optimization                                        True Online TD(λ) with Step-size Optimization
+
+
+
+
+              Step-size parameters at Initialization
+                                                                                                                                                                                                                  Lifetime Error
+                                                                                                                                                                                                           0.01
+                                                                                                                                     1
+                                                                                                                                    0.0
+                                                                                                                                                                                       4
+                                                                                                          4                                                                         0.0
+                                                                                                       0.0
+
+
+
+
+                                                                 0.05
+
+                                                                                                                                                                                                    0.02
+                                                          0.05
+                                                                                                                                                                                             0.02
+                                                                                                                             0.02
+
+
+                                                                                                                                                            5
+                                                                                                                                                        0.0
+                                                                               0.0               0.0
+                                                                                5    0.0          3                                                                4   0.0
+                                                                                      4                                                                         0.0     4
+                                                                                           0.0
+                                                                                            4                        0.02                                                    0.03
+
+                                                                                                                                                                                      0.03
+                                                                                                              0.03          0.02                                                             0.02
+
+
+
+
+                                                       10-8             10-6                10-4                            10-2
+                                                                                                                             Meta-step-size parameter
+
+
+Figure 3: Impact of step-size optimization on the lifetime error of TD(λ) and True Online TD(λ)
+for different values of step-size parameters at initialization (αinit ) and meta-step-size parameter (θ).
+All finite errors above 0.5 are clipped to 0.5. Points where the lifetime error diverged are shown
+with diagonal lines. Increasing the meta-step-size improved the performance of both algorithms up
+to a point. This suggests that step-size optimization for per-feature step-size parameters can help
+improve the performance of TD learning.
+
+
+       θ
+where eβ[i] is the meta-step-size parameter 1 .
+Computing the exact meta-gradient is computationally expensive. We instead use an approximation
+of the meta-gradient similar to IDBD. We provide the derivations and pseudocode of TD(λ) with
+step-size optimization and True Online TD(λ) with step-size optimization in Appendix A.
+
+5.1.1    Related work
+
+We are not the first to suggest step-size optimization for TD learning. Three prior works have
+attempted to extend IDBD to TD learning.
+Two of them—by Thill (2015) and Kearney et al. (2018)—incorrectly estimated the meta-gradient.
+Thill (2015) made a mistake when deriving the update rule for the meta-gradient. Kearney
+et al. (2018) derived the meta-gradient correctly, but used the TD(0) objective for the meta-gradient
+even when learning with TD(λ). The discrepancy is problematic and can fail to increase step-size
+parameters of features correctly (Javed, 2024).
+Young et al. (2019) correctly extended IDBD to TD(λ). After we developed SwiftTD, we found
+that our extension of IDBD to TD(λ) was identical to that by Young et al. (2019). Our extension
+of IDBD to True Online TD(λ) is novel to this work.
+
+5.1.2    Experiments and results: The impact of step-size optimization on the lifetime
+         error
+
+TD learning with step-size optimization has two key hyperparameters—the meta-step-size parameter
+(θ) and the value of the step-size parameters at initialization (αinit ). To understand the usefulness
+of step-size optimization, we measure the lifetime error of these algorithms as a function of θ and
+αinit . We use the Pong environment from the Atari Prediction Benchmark.
+We ran both algorithms for fifty-five values of αinit and θ on the game Pong. For both parameters,
+we used values from the set {0.7x |x ∈ {0, 1, · · · , 54}}. This translates to a total of 3025 experiments.
+We plot all results in a single 2D plot in Figure 3 where the x-axis is the meta-step-size parameter,
+the y-axis is the initial value of the step-size parameters, and the color represents the lifetime error.
+   1 We normalize θ by eβ[i] because the scale of the meta-gradient of the error with respect to β[i] is proportional to
+
+eβ[i]
+RLJ | RLC 2024
+
+
+The performance of both algorithms improved on Pong as the meta-step-size parameter increased
+from 10−8 up to 10−2 . It diverged when the meta-step-size went over 10−2 . This trend held for
+αinit in the range 10−8 to 10−5 . The algorithm also diverged for αinit larger than 10−4
+The three main conclusions from the sensitivity analysis are 1) step-size optimization can help achieve
+lower error, 2) TD learning with step-size optimization can diverge when its hyperparameters are
+chosen poorly, and 3) TD(λ) and True Online TD(λ), when combined with step-sized optimization,
+perform similarly.
+The divergence when learning from certain values of θ and αinit is a significant problem. It is unlikely
+that the hyperparameters that worked well for Pong would also work well for other problems. There
+is a need for a mechanism that can prevent divergence.
+
+5.2     Idea 2: TD Learning with the Overshoot Bound
+
+The primary issue with TD learning with step-size optimization is that if the step-size parameters
+are initialized to be too large, the learner diverges. Moreover, even for a small initial value of
+the step-size parameters, if the meta-step-size parameter is too large, the step-size parameters can
+eventually get too large due to the meta-learning updates. To fix the problem of divergence, we
+introduce a bound on the update to the eligibility vector called the overshoot bound.
+We define correction ratio of an update as a measure of how close a prediction is to the target after
+the update. Let yt∗ be the target for the prediction at time t. The correction ratio of a weight update
+for a linear learner is the fraction of the error reduced after the update. More precisely, we define it
+as:                                 Pn                               Pn
+                              (yt∗ − i=1 wt−1 [i]ϕt [i]) − (yt∗ − i=1 wt′ [i]ϕt [i])
+                        τt =                      Pn                                 ,              (6)
+                                           (yt∗ − i=1 wt−1 [i]ϕt [i])
+where wt′ is the weight vector after the updates. For linear regression with per-component step-size
+parameters αt , the correction ratio can be simplified to:
+                                                 X
+                                            τt =     αt [i]ϕt [i]2 .                                (7)
+                                                i
+
+A correction ratio of 1.0 means that the prediction has changed to the target. A correction ratio of
+0.5 means that the prediction has changed to halfway between the old prediction and the target.
+If we can bound the correction ratio of every update to be less than or equal to one, we can guarantee
+that the prediction with the updated weights does not overshoot the target. This is precisely the idea
+behind the overshoot bound. This idea is not new. Mahmood et al. (2012) proposed a similar bound
+for linear regression. Our contribution is a mechanism to implement this bound for TD learning.
+The two challenges in applying this bound to TD learning are: 1) dealing with delayed targets, and
+2) dealing with fact that our targets also depend on the weights of the agent.
+We address the first challenge by realizing that True Online TD(λ) has perfect equivalence with a
+learner that does not use delayed targets (The Online λ-return algorithm). This makes it possible
+to apply the bound to True Online TD(λ). Care must be taken when applying the bound. It is not
+possible to apply the bound at the time of the parameter update. Rather, it must be applied when
+adding to the eligibility vector as shown in Algorithm 6.
+We address the second challenge by ignoring the influence of the weights on the targets (the semi-
+gradient assumption). This makes sense as the goal in TD learning is not to minimize the error but
+to propagate credit to the correct features by matching predictions to targets. The pseudocode and
+derivations of the overshoot bound for True Online TD(λ) and TD(λ) are in Appendix B.
+
+5.2.1    Related work
+
+Dabney and Barto (2012) made an attempt to bound the correction ratio of TD learning. Their
+bound did not make the semi-gradient assumption and used the one-step bootstrapped target as
+RLJ | RLC 2024
+
+
+                        FishingDerby              KungFuMaster           ChopperCommand             1e23   Breakout            1e10    Solaris
+             6                                                      3
+                                                                                              5.0                         2
+                                            0.3
+             4                                                      2                         2.5                         1
+                                            0.2
+             2                                                      1                         0.0                         0
+
+                        DemonAttack
+                 1e14                              PrivateEye                   Freeway             1e8 WizardOfWor            1e13   Kangaroo
+                                          10000
+           1.0                                                   0.10                         5.0                         2
+
+           0.5                            5000                                                2.5                         1
+                                                                 0.08
+
+           0.0                                0                                               0.0                         0
+
+
+                         IceHockey                 Robotank             1e11 VideoPinball                  Pooyan                     Frostbite
+           0.3                                                                                                        100000
+           0.2                             0.10                     5                         0.2
+                                                                                                                      50000
+           0.1                                                                                0.1
+                                           0.05                     0                                                     0
+
+
+                          Atlantis                  Carnival            1e14   BattleZone                  Amidar                     UpNDown
+                                                                                             0.75                         2
+         20000                                                    1.0
+                                           0.50                                              0.50
+                                                                  0.5                                                     1
+                                           0.25                                              0.25
+             0                                                    0.0
+
+
+
+
+                                     TD(λ) with the overshoot bound               True Online TD(λ) with the overshoot bound
+
+Figure 4: Impact of α on the lifetime error for TD(λ) with the overshoot bound and True Online
+TD(λ) with the overshoot bound. The bound was not successful for TD(λ) and the lifetime error
+diverged for large step-size parameters on multiple games. True Online TD(λ) with the bound, on
+the other hand, did not diverge on any of the games and performed reasonably well even for very
+large step-size parameters.
+
+
+opposed to the λ-return target. We tried their bound and found that it did not fix the divergence
+issue. Their bound can allow arbitrarily large changes to the weights of an agent if the features for
+consecutive time steps are highly correlated.
+
+5.2.2    Experiments and results: The impact of the overshoot bound on the lifetime
+         error
+
+We implemented the bound as shown in Algorithm 4 and Algorithm 6 and plot the lifetime error
+of both algorithms on a randomly selected subset of games in the Atari Prediction Benchmark as a
+function of α in Figure 4.
+True Online TD(λ) with the overshoot bound did not diverge for any values of α. Moreover, the
+bound was not conservative and did not change the performance for the best value of α. It only
+kicked in once α was larger than the best α. TD(λ) with the overshoot bound, on the other hand,
+performed poorly in some games (e.g., Frostbite, Kangaroo, and Breakout) and diverged in some
+games (e.g., VideoPinball, DemonAttack, and Battlezone).
+While the overshoot bound prevents divergence, it being triggered is a sign that the step-size param-
+eters are too large. We can combine the bound with step-size optimization and hope that step-size
+optimization will reduce the step-size parameters when they are too large. However, the way the
+bound is applied is not a differentiable operation and gradient-based step-size optimization cannot
+be applied. Our third key idea is to force the step-size parameters to get smaller whenever the bound
+is triggered. We call this idea step-size decay.
+
+5.3     Idea 3: TD Learning with the Overshoot Bound and Step-size Decay
+
+If we know that the step-size parameters are too large, we don’t have to rely on the meta-gradient
+to adapt them. We can simply reduce them.
+Mechanistically, step-size decay is simple to implement. Let αt be the step-size parameters at time
+t. At every step for which the bound is active because the overcorrection ratio is greater than 1, we
+RLJ | RLC 2024
+
+
+
+Algorithm 1: SwiftTD
+Parameters with default values: ϵ = 0.99, η = 0.1, η min = e−15 , αinit = 10−7 , λ, γ, θ
+Initializations: w, hold , htemp , z δ , p, h, z, z̄ ← 0 ∈ Rn ; (v δ , v old ) = (0, 0); β ← ln(αinit ) ∈ Rn
+while alive do
+          P ϕ and r
+    Perceive
+    v ← ϕ[i]̸=0 w[i]ϕ[i]
+    δ ′ ← r + γv − v old
+    for z[i] ̸= 0 do
+        δ w [i] ← δ ′ z[i] − z δ [i]v δ
+        w[i] ← w[i] + δ w [i]
+        β[i] ← β[i] + eβ[i] θ
+                              (δ ′ − v δ )p[i]
+                                               
+        β[i] ← clip β[i], ln(η min ), ln(η)           // Clip β to be in range [ln(η min ), ln(η)]
+          old
+        h [i] ← h[i]
+        h[i] ← htemp [i]
+        htemp [i] ← h[i] + δ ′ z̄[i] − z δ [i]v δ
+        z δ [i] = 0
+        (z[i], p[i], z̄[i]) ← (γλz[i], γλp[i], γλz̄[i])
+   vδ ← 0
+                            2
+   τ ← ϕ[i]̸=0 eβ[i] ϕ[i]
+        P
+         P
+   T ← ϕ[i]̸=0 z[i]ϕ[i]
+   for ϕ[i] ̸= 0 do
+      v δ ← v δ + δ w [i]ϕ[i]
+      z δ [i] ← min 1, τη eβ[i] ϕ[i]
+                            
+                                                                                   // Overshoot bound
+      z[i] ← z[i] + z δ [i](1 − T )
+      p[i] ← p[i] + ϕ[i]h[i]
+      z̄[i] ← z̄[i] + z δ [i] (1 − T − ϕ[i]z̄[i])
+                                                         
+      htemp [i] ← htemp [i] − hold [i]ϕ[i] z[i] − z δ [i] − h[i]z δ [i]ϕ[i]
+      if τ > η then
+           β[i] = β[i] + ϕ[i]2 ln(ϵ)                                               // Step-size decay
+           (htemp [i], h[i], z̄[i]) = (0, 0, 0)
+   v old ← v
+
+
+
+update the step-size parameters as:
+                                                                   2
+                                            αt+1 [i] = αt [i]ϵϕt [i] ,                                         (8)
+
+where ϵ is a hyperparameter called the decay rate. A reasonable choice for ϵ is 0.99. Note that we are
+not decaying the step-size parameter for all features. We are only decaying the step-size parameter
+proportional to the squared value of the features. Pseudocode for True Online TD(λ) with step-size
+decay is in Algorithm 7.
+
+5.3.1    Related work
+
+The idea of step-size decay is similar in spirit to the Step-size Ratchet algorithm proposed by
+Ghiassian (2022). It differs from Step-size Ratchet in three important ways. First, Step-size Ratchet
+decays the step-size parameters abruptly to satisfy its bound as opposed to decaying them slowly.
+Second, it uses the one-step bootstrapped target as opposed to the λ-return for computing the
+overcorrection ratio. Finally, it uses a scalar step-size parameter and does not decay step-size
+parameters proportional to their contribution to the overcorrection ratio.
+RLJ | RLC 2024
+
+
+                                                                         True Online TD(λ) with
+                                                                        Step-size Optimization                            SwiftTD without Step-size Decay                                               SwiftTD
+                                            1
+
+
+
+
+Step-size parmaeters at Initialization
+                                                                                                                                                                                                                                                    0.1098
+
+                                                                                                                                                                                                                                                    0.0984
+
+                                         10-2                                                                                                                                                                                                       0.0870
+
+
+
+
+                                                                                                                                                                                                                                                             Lifetime error
+                                                                                                                                                                                          0.01
+                                                                                                                                                                                                                                                    0.0756
+                                                                                                                                                                                          0.02
+                                                                                                                                                                                                                       1
+                                                                                                                                                                                                                    0.0
+                                                         0.10
+                                                                 0.08      0.09                                                                                                0.08
+                                                                                                                                                                                                 0.03
+                                                                                                                                                                                                                                    3
+                                                                                                                                                                                                                                                    0.0642
+                                         10-4     0.08
+                                                                                                  5
+                                                                                                                   0.08
+                                                                                                                                                        5
+                                                                                                                                                                                          0.04
+                                                                                                                                                                                                 0.05
+                                                                                                                                                                                                                                 0.0
+
+                                                                                               0.0                                                   0.0
+                                                       0.08                                                                                                                               0.06
+                                                                                                                                                                                                                                                    0.0528
+                                                                        0.07                                                 0.07                                                  0.11
+                                                              0.06                                                    0.06
+                                                                                                                                                                               0.10                                                          0.04
+                                                                                                                                                                   0. 1 0                                                                           0.0414
+                                                                                                                                                                                                                                  0.0
+                                                                                                                                                                    0.09
+                                         10-6
+                                                                                                                                                                                                                                       5
+                                                                                                                                                                                                                  0.03
+                                                                                                                                                                                                                            3
+                                                                                                                                                                                                                                            0.06
+                                                                                                                                                                                                                                                    0.0300
+                                                                                                                                                                                                                           0.0
+
+                                                                                                                                              0.03
+                                                                                           0.03
+                                                                                                                                                                                                                    3
+                                                                                                                                                                                                                  0.0
+
+                                                                                  0.0                 0.02
+                                                                                                                                                                                                                                  0.0
+                                                                                                                                                                                                                                        4           0.0186
+                                                                                   4                                                    0.0                 0.02
+                                                                                                                                                                                                                  0.02                       0.06
+                                                                                                                                         4
+                                                                                                                                                                             0.1
+                                                                                                                                                                      0.11
+                                                                                                                                                                                                                                                    0.0072
+                                         10-8
+                                                                                                                                                                              1
+
+
+
+                                                10-8                    10-6            10-4            10-2   1
+                                                                                                                                Meta-step-size parameter
+
+
+Figure 5: Performance of SwiftTD on Pong for different αinit and θ. Here SwiftTD used η = 0.1
+and ϵ = 0.999. It did not diverge for any combination of αinit and θ and performed reasonably well
+for almost all combinations. SwiftTD without step-size decay also did not diverge but performed
+poorly for large meta-step-size parameters and initial step-size parameters.
+
+
+6                                          SwiftTD: Fast and Robust Learning by Combining the Three Ideas
+
+Now that we have explained the three ideas separately, we combine them in a single algorithm called
+SwiftTD. We make two additional changes. First, we generalize the idea of overshoot bound by
+introducing a new hyperparameter η. In SwiftTD, the overshoot bound is triggered whenever the
+correction ratio is greater than η instead of one. A reasonable default value for η is 0.1. Second, at
+every step, we clip every step-size parameter to be in range [ln(η min ), ln(η)].
+Algorithm 1 is the pseudocode for SwiftTD. The pink lines implement step-size optimization, the
+blue lines implement the overshoot bound, the purple lines implement step-size decay, and the orange
+line implements the clipping of the step-size parameters. The remaining black lines are the same as
+True Online TD(λ).
+Intuitively, SwiftTD increases the step-size parameters of relevant features and reduces them for
+irrelevant features. If the step-size parameters become too large, it uses the overshoot bound to
+prevent bad updates while simultaneously decaying the step-size parameters proportional to their
+contribution to the correction ratio.
+To demonstrate the effectiveness of SwiftTD we did the hyperparameter sensitivity analysis of
+SwiftTD for αinit and θ on Pong and report the results in Figure 5. We used η = 0.1 and ϵ = 0.999
+for the right most plot. SwiftTD was not only stable for all combinations of αinit and θ but also
+performed reasonably well for almost all combinations. SwiftTD without step-size decay, on the
+other hand, performed poorly when either the initial value of the step-size parameters or the meta-
+step-size parameter was too large. Figure 5 also demonstrates that all three ideas are needed for the
+strong and robust performance of SwiftTD.
+
+
+6.1                                              Hyperparameter Tuning and Results on All Games
+
+We compared SwiftTD and True Online TD(λ) on all Atari games. For both SwiftTD and True
+Online TD(λ), we swept over all their hyperparameters. Because SwiftTD has more hyperparameters
+than True Online TD(λ), we did a coarser search over its hyperparameters for a fair comparison.
+The details of the hyperparameter sweeps are in Appendix D.
+We tuned all hyperparameters for each Atari game individually and report the results with the best
+hyperparameter setting for each game. An alternative choice would have been to tune the hyperpa-
+rameters on a subset of the games and use the same hyperparameters for all games. Both choices
+have their advantages and disadvantages. We verified that the results did not change qualitatively
+with either choice.
+RLJ | RLC 2024
+
+
+                           MsPacman                                   SpaceInvaders                                       Pong                        Seaquest
+            1.0                                             0.4                                                                                     True Online TD(λ)
+                                                                                                 0.1                                      0.3
+
+                                                                           True Online TD(λ)
+                                       True Online TD(λ)                                                             True Online TD(λ)
+            0.8
+                                                            0.3
+                                                                                                                                          0.2
+                                                                          SwiftTD
+                                                                                                                                                             SwiftTD
+                                            SwiftTD                                                                       SwiftTD
+ Lifetime   0.6
+                                                            0.2                                 0.0
+   error
+            60                   Hero                                   Pooyan                   0.2                  Freeway                        Atlantis
+                                                           0.07
+
+                                                                                                                                          0.2
+            40                                             0.05          True Online TD(λ)
+                                                                                                                                                    True Online TD(λ)
+                                                                                                 0.1
+                                                                                                                      True Online TD(λ)
+                      SwiftTD                              0.03
+            20
+                                                                                                                                          0.1
+                                       True Online TD(λ)              SwiftTD                                   SwiftTD                                      SwiftTD
+                                                           0.01
+                                                                                                0.0
+                  0              100              200             0     100            200             0             100            200         0      100              200
+                                                                                    Lifetime in thousands (T)
+
+
+Figure 6: Learning curves for eight games. The y-axis is the lifetime error and the x-axis is the
+lifetime. In all games, SwiftTD had lower lifetime error than True Online TD(λ) for almost all values
+of the lifetime parameter.
+
+                                                                                 True Online TD(λ)
+                           1.0
+
+                          0.8
+
+             Normalized 0.6
+              lifetime                  SwiftTD
+                        0.4
+                error
+                          0.2
+
+                          0.0                Freeway
+                                                 Pong
+                                              Pooyan
+                                           Kangaroo
+                                     KungFuMaster
+                                         PrivateEye
+                                      FishingDerby
+                                              Atlantis
+                                           Seaquest
+                                            Riverraid
+                                             Bowling
+                                        Jamesbond Krull
+                                         Tutankham
+                                              Amidar
+                                               Asterix
+                                         Centipede
+                                              Gopher
+                                    SpaceInvaders
+                                              Enduro
+                                                 Alien
+                                       YarsRevenge
+                                         MsPacman
+                                   NameThisGame Qbert
+                                        BreamRider
+                                             Carnival
+                                                  Hero
+                                         BattleZone
+                                 ChopperCommand
+                                           Asteroids
+                                               Boxing
+                                               AirRaid
+                                               Solaris
+                                      CrazyClimber
+                                           Robotank
+                                           TimePilot
+                                          IceHockey
+                                              Zaxxon
+                                           UpNDown
+                                             Phoenix
+                                              Berzerk
+                                      DemonAttack
+                                        StarGunner
+                                                Pitfall
+                                       VideoPinball
+                                      WizardOfWor
+                                    JourneyEscape
+                                             Gravitar
+                                        DoubleDunk
+                                            Breakout
+                                            Frpstbite
+                                          BankHeist
+
+
+
+Figure 7: Relative lifetime error of SwiftTD to True Online TD(λ) on the Atari Prediction Bench-
+mark. SwiftTD achieved lower lifetime error than True Online TD(λ) in almost all games.
+
+
+We plot individual learning curves for eight games in Figure 6. In each plot the y-axis is the lifetime
+error and the x-axis is the lifetime. In each of the eight games in Figure 6, SwiftTD had a smaller
+lifetime error for almost all values of the lifetime parameter.
+We visualize the predictions made by both methods in the final 3,000 steps on four games in Figure 1.
+The gray dotted lines are the return from each time step. Predictions learned by SwiftTD were
+significantly more accurate. In some games—Altantis, Pooyan—True Online TD(λ) completely
+failed for all hyperparameter settings whereas SwiftTD learned accurate predictions.
+We also compared the performance of SwiftTD and True Online TD(λ) on all games. For better
+visualization, we divided the lifetime error of both methods by the lifetime error achieved by True
+Online TD(λ). After division, True Online TD(λ) had a normalized error of one. We visualize all
+errors in Figure 7. SwiftTD performed as well or better on all games. In some games, the error
+achieved by SwiftTD was an order of magnitude lower.
+Overall, SwiftTD performed better than True Online TD(λ) on the Atari prediction benchmark and
+appears to satisfy our goals of fast and robust TD learning.
+
+
+7      Combining SwiftTD with Neural Network
+
+So far we have compared all methods with linear learners. In this section, we share one way SwiftTD
+can be combined with neural networks.
+RLJ | RLC 2024
+
+
+                                   Conv net + True Online TD(λ)
+                  1.0
+                        Conv net + SwiftTD
+                  0.8
+
+     Normalized   0.6
+      lifetime
+        error     0.4
+
+                  0.2
+
+                  0.0                Pooyan
+                                    Freeway
+                                    Bowling
+                                        Pong
+                                  Kangaroo
+                                PrivateEye
+                                  Seaquest
+                                     Atlantis
+                                Tutankham
+                             FishingDerby
+                            KungFuMaster
+                           SpaceInvaders Krull
+                                      Asterix
+                               Jamesbond
+                                BattleZone
+                                 BankHeist
+                                   Riverraid
+                        ChopperCommand
+                                   Frpstbite
+                                      Solaris
+                                Centipede
+                                       Qbert
+                                        Alien
+                                     Zaxxon
+                               BreamRider
+                                     Berzerk
+                                  TimePilot
+                               DoubleDunk
+                                MsPacman
+                                     Enduro
+                                  Robotank
+                             CrazyClimber
+                             WizardOfWor
+                                  UpNDown
+                                     Amidar
+                              YarsRevenge
+                                 IceHockey
+                                    Carnival
+                             DemonAttack
+                                     Gopher
+                          NameThisGameAirRaid
+                                      Boxing
+                                    Gravitar
+                                   Breakout
+                           JourneyEscape
+                               StarGunner
+                                    Phoenix
+                                  Asteroids
+                              VideoPinball
+                                         Hero
+
+
+
+Figure 8: Comparing performance of convolutional networks on the Atari Prediction Benchmark.
+SwiftTD significantly outperformed True Online TD(λ) even when combined with neural networks.
+The confidence intervals are +− two standard error around the mean computed over fifteen runs.
+
+
+Instead of using the preprocessing described earlier, we used SwiftTD with a one layer convolutional
+neural network. We applied a convolutional layer on the 105 x 80 x 24 tensor we got after stacking
+the three tensors given by the binning process. The convolutional layer had 25 kernels of size 3 × 3
+× 24 each. The weights of the kernels were initialized by sampling from U(−1, 1).
+We applied all the kernels to the input tensor with a stride of 2. The output of the convolutional
+layer was a 52 x 40 x 25 tensor. We passed the output through the ReLU activation function
+(Fukushima, 1969) and flattened the tensor to get a vector with 52,000 components. The vector is
+linearly combined with a weight vector to make predictions.
+The main challenge in applying SwiftTD to neural networks was that SwiftTD was developed for
+linear learners. We got past this limitation by applying SwiftTD to only the last layer of the network
+and updated the weights of the kernels using TD(λ), similar to Tesauro (1995). For our baseline,
+we used True Online TD(λ) in the last layer. We tuned the step-size parameter of weights in the
+kernels independently of the hyperparameters of the learners in the last layer.
+The results of convolutional networks with SwiftTD and True Online TD(λ) are in Figure 8. Similar
+to the linear case, SwiftTD helped in almost all games. Results with convolutional neural networks
+highlight that simply using SwiftTD for the weights in the last layer of existing Deep-RL systems
+could improve their performance.
+
+8   Conclusions and Future Work
+
+SwiftTD has the potential to be the go-to algorithm for learning predictions from online streams of
+data; it unlocks the possibility of computationally efficient few-shot learning. The combination of
+SwiftTD with efficient learning algorithms for RNNs (Menick et al., 2021; Javed et al., 2023) is a
+particularly promising direction for replay-free state construction from an online stream of data.
+
+Acknowledgements
+
+We are grateful to the Alberta Machine Intelligence Institute (Amii) and NSERC for funding this
+research and to The Digital Research Alliance of Canada for providing computational resources. We
+are also thankful to the anonymous reviewers for improving the paper with useful feedback.
+RLJ | RLC 2024
+
+
+References
+
+
+Bellemare, M. G., Naddaf, Y., Veness, J., & Bowling, M. (2013). The arcade learning environment:
+   An evaluation platform for general agents. Journal of Artificial Intelligence Research.
+Dabney, W., & Barto, A. (2012). Adaptive step-size for online temporal difference learning. AAAI
+  Conference on Artificial Intelligence.
+Degris, T., Javed, K., Sharifnassab, A., Liu, Y., & Sutton, R. S. (2024). Step-size optimization for
+  continual learning. arXiv preprint arXiv:2401.17401.
+Fukushima, K. (1969). Visual feature extraction by a multilayered network of analog threshold
+   elements. IEEE Transactions on Systems Science and Cybernetics.
+Fujita, Y., Nagarajan, P., Kataoka, T., & Ishikawa, T. (2021). ChainerRL: A deep reinforcement
+   learning library. Journal of Machine Learning Research.
+Ghiassian, S. (2022). Online off-policy prediction. [Doctoral dissertation, University of Alberta].
+Hessel, M., Modayil, J., Van Hasselt, H., Schaul, T., Ostrovski, G., Dabney, W., ... & Silver, D.
+   (2018). Rainbow: Combining improvements in deep reinforcement learning. AAAI Conference
+   on Artificial Intelligence.
+Javed, K., White, M., & Sutton, R. S. (2021). Scalable online recurrent learning using columnar
+   neural networks. arXiv preprint arXiv:2103.05787.
+Javed, K., Shah, H., Sutton, R. S., & White, M. (2023). Scalable real-time recurrent learning using
+   columnar-constructive networks. Journal of Machine Learning Research.
+Javed, K. (2024). Real-time Reinforcement Learning for Achieving Goals in Big Worlds. [Doctoral
+   dissertation, University of Alberta].
+Javed, K., Sutton, R. S. (2024). The big world hypothesis and its ramifications for artificial intelli-
+   gence. Finding the Frame Workshop, Reinforcement Learning Conference.
+Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. International
+   Conference on Learning Representations.
+Kearney, A., Veeriah, V., Travnik, J. B., Sutton, R. S., & Pilarski, P. M. (2018). Tidbd: Adapting
+  temporal-difference step-sizes through stochastic meta-descent. arXiv preprint arXiv:1804.03334.
+
+
+Konda, V., & Tsitsiklis, J. (1999). Actor-critic algorithms. Advances in Neural Information Pro-
+  cessing Systems.
+Li, Z., Zhou, F., Chen, F., & Li, H. (2017). Meta-SGD: Learning to learn quickly for few-shot
+    learning. arXiv preprint arXiv:1707.09835.
+Mahmood, A. R., Sutton, R. S., Degris, T., & Pilarski, P. M. (2012). Tuning-free step-size adapta-
+  tion. IEEE International Conference on Acoustics, Speech and Signal processing.
+Menick, J., Elsen, E., Evci, U., Osindero, S., Simonyan, K., & Graves, A. (2021). A practical
+  sparse approximation for real time recurrent learning. International Conference on Learning
+  Representations.
+Mnih, V., Kavukcuoglu, K., Silver, D., Rusu, A. A., Veness, J., Bellemare, M. G., ..., & Hassabis,
+  D. (2015). Human-level control through deep reinforcement learning. Nature.
+Rummery, A., & Niranjan, M. On-line Q-learning using connectionist systems (1994). Department
+  of Engineering, University of Cambridge.
+RLJ | RLC 2024
+
+
+Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017). Proximal policy opti-
+   mization algorithms. arXiv preprint arXiv:1707.06347.
+Sutton, R. S. (1988). Learning to predict by the methods of temporal differences. Machine Learning.
+
+
+Sutton, R. S., & Barto, A. G. (2018). Reinforcement learning: An introduction. MIT Press.
+Sutton, R. S. (1992). Adapting bias by gradient descent: An incremental version of delta-bar-delta.
+   AAAI Conference on Artificial Intelligence.
+Sutton, R. S., Modayil, J., Delp, M., Degris, T., Pilarski, P. M., White, A., & Precup, D. (2011).
+   Horde: A scalable real-time architecture for learning knowledge from unsupervised sensorimotor
+   interaction. International Conference on Autonomous Agents and Multiagent Systems.
+Tesauro, G. (1995). Temporal difference learning and TD-gammon. Communications of the ACM.
+Thill, M. (2015). Temporal difference learning methods with automatic step-size adaption for strate-
+   gic board games: Connect-4 and Dots-and-Boxes. [Masters dissertation, Cologne University of
+   Applied Sciences].
+Tieleman, T., & Hinton, G. (2012). Lecture 6.5-rmsprop, Coursera: Neural networks for machine
+   learning. [Technical report, University of Toronto].
+Van Hasselt, H., & Sutton, R. S. (2015). Learning to predict independent of span. arXiv preprint
+  arXiv:1508.04582.
+Van Seijen, H., Mahmood, A. R., Pilarski, P. M., Machado, M. C., & Sutton, R. S. (2016). True
+  online temporal-difference learning. Journal of Machine Learning Research.
+Watkins, C. J., & Dayan, P. (1992). Q-learning. Machine Learning.
+Williams, R. J., & Zipser, D. (1989). A learning algorithm for continually running fully recurrent
+  neural networks. Neural Computation.
+Young, K., Wang, B., & Taylor, M. E. (2018). Metatrace actor-critic: Online step-size tuning by
+  meta-gradient descent for reinforcement learning control. arXiv preprint arXiv:1805.04514.
+RLJ | RLC 2024
+
+
+A     Step-size Optimization for TD Learning
+
+In this section, we derive efficient and approximate algorithms for step-size optimization for TD(λ)
+and True Online TD(λ).
+
+A.1    Step-size Optimization for TD(λ)
+
+TD(λ) uses the λ-return as the target. The λ-return at time step t is defined as:
+
+                                                           ∞
+                                                           X
+                                         Gλt = (1 − λ)            λn−1 Gt:t+1 .                  (9)
+                                                           n=1
+
+
+The step-size parameters are parametrized as a vector of values β ∈ Rn , where the ith step-size
+parameter is eβ[i] . TD(λ) updates the ith weight as:
+
+                                          wt [i] = wt−1 [i] + δt zt−1 [i],                     (10)
+
+where zt [i] is updated as:
+                                        zt [i] = γλzt−1 [i] + eβt [i] ϕt [i].                  (11)
+
+The prediction at time step t can be made using the weight vector before or after the update (i.e.,
+using wt−1 or wt ) and both are used in different parts of the update. To differentiate between the
+two, we define vt1 ,t2 as
+                                                         n
+                                                   def
+                                                         X
+                                            vt1 ,t2 =          wt1 [i]ϕt2 [i].                 (12)
+                                                         i=1
+
+The objective for step-size optimization is to minimize the sum of squared error between the pre-
+diction and the λ-return. To update the step-size parameters, we can use the meta-gradient of the
+sum of squared error. The meta-gradient is:
+
+
+Algorithm 2: TD(λ) with Step-size Optimization
+Parameters: α, λ
+Initialize: (w, z) ← (0, 0) ∈ Rn , (v old , v δ ) = (0, 0)
+while alive do
+          P ϕ, γ, and r
+    Receive
+    v ← ϕ[i]̸=0 w[i]ϕ[i]
+    δ ← r + γv − v old
+    for zi ̸= 0 do
+        δ w [i] ← δz[i]
+        w[i] ← w[i] + δ w [i]
+        β[i] ← β[i] + eβ[i]θ +ϵ δp[i]
+        h[i] ← htemp [i]
+        htemp [i] ← h[i] + z[i]δ
+        (z[i], p[i]) ← (γλz[i], γλp[i])
+    for ϕ[i] ̸= 0 do
+         z[i] ← z[i] + αϕ[i]
+         p[i] ← p[i] + ϕ[i]h[i]
+         htemp [i] ← htemp [i] − h[i]z[i]ϕ[i]
+    v old ← ϕ[i]̸=0 w[i]ϕ[i]
+              P
+RLJ | RLC 2024
+
+
+
+
+                  ∂L(t)    ∂ (Gλt − vt−1,t )2                   ∂vt−1,t
+                        =                     = (Gλt − vt−1,t )                                           (13)
+                  ∂β[i]   ∂β[i]     2                            ∂β[i]
+                                                                        n
+                                                                  ∂ X
+                                              = (Gλt − vt−1,t )           wt−1 [j]ϕt [j]                  (14)
+                                                                ∂β[i] j=1
+                                                                             n
+                                                                             X              ∂wt−1 [j]
+                                                         = (Gλt − vt−1,t )         ϕt [j]             .   (15)
+                                                                             j=1
+                                                                                             ∂β[i]
+
+Similar to the author of IDBD, we assume that the indirect impact of β[i] on w[j] for j ̸= i is
+negligible. Intuitively, this approximation makes sense as changing eβ[i] will mostly impact w[i]. For
+a more detailed discussion on this approximation, see Javed et al. (2021). Using this approximation
+we get:
+                                     n
+                                    X          ∂wt−1 [j]                         ∂wt−1 [i]
+                    (Gλt − vt−1,t )     ϕt [j]           ≈ (Gλt − vt−1,t )ϕt [i]           ,      (16)
+                                    j=1
+                                                ∂β[i]                             ∂β[i]
+
+where δt is
+                                                 def
+                                            δt = rt + γvt−1,t − vt−1,t−1 .                                (17)
+
+We define ∂wt [i]
+          ∂β[i] as ht [i]. We can compute ht [i] recursively as:
+
+                                          ∂wt [i]
+                                 ht [i] =
+                                           ∂β[i]
+                                          ∂wt−1 [i] ∂(δt zt−1 [i])
+                                        =            +                                                    (18)
+                                            ∂β[i]           ∂β[i]
+                                                               ∂δt       ∂zt−1 [i]
+                                        = ht−1 [i] + zt−1 [i]       + δt           .
+                                                              ∂β[i]       ∂β[i]
+              ∂δt
+The gradient ∂β[i] can be computed using the same approximation as IDBD as:
+                                       Pn                  Pn
+                       ∂δt    ∂(rt + γ j=1 wt−1 [j]ϕt [j] − j=1 wt−1 [j]ϕt−1 [j])
+                            =
+                      ∂β[i]                         ∂β[i]                                                 (19)
+                            ≈ −ht−1 [i]ϕt−1 [i].
+
+Finally, we define z̄t [i] as ∂z t [i]
+                              ∂β[i] . Then:
+
+                                                  ∂                               
+                                     z̄t [i] =         γλzt−1 [i] + eβt [i] ϕt [i]
+                                                 ∂β[i]
+                                                                                                          (20)
+                                            = γλz̄t−1 [i] + eβt [i] ϕt [i]
+                                            = zt [i].
+
+The final ht [i] update is:
+
+                              ht [i] ≈ ht−1 [i] − zt−1 [i]ht−1 [i]ϕt−1 [i] + δt zt−1 [i].
+                                                                                                          (21)
+                                    = ht−1 [i] (1 − zt−1 [i]ϕt−1 [i]) + δt zt−1 [i].
+
+From Equation 15, we see that we still need to compute (Gλt − vt−1,t ). This is not a problem as we
+can write it as sum of TD errors as:
+                                                             ∞
+                                                             X
+                                        Gλt − vt−1,t =              (γλ)j−t−1 δj .                        (22)
+                                                            j=t+1
+RLJ | RLC 2024
+
+
+The final update for β[i] is
+                                          
+                          ∞
+            ∂L(t)        X
+                   =         (γλ)j−t−1 δj  ht−1 [i]ϕt [i]
+             β[i]       j=t+1
+                                                       
+                        X∞                                                                                         (23)
+                  =         (γλ)j−t−1 ht−1 [i]ϕt [i]δj 
+                            j=t+1
+
+                      = ht−1 [i]ϕt [i]δt+1 + γλ ht−1 [i]ϕt [i]δt+2 + γ 2 λ2 ht−1 [i]ϕt [i]δt+3 + . . . .
+
+The update involves future terms but can easily be done online using eligibility traces by accumu-
+lating ht−1 [i]ϕt [i] in a trace decayed by λγ at each time step, and applying the update overtime, as
+shown in Algorithm 2.
+
+A.2     Step-size Optimization for True Online TD(λ)
+
+True Online TD(λ) is a more complex algorithm and the updates for meta-gradients are also more
+involved. We define δ ′ t as
+
+Algorithm 3: True Online TD(λ) with Step-size Optimization
+Parameters: αinit , λ, θ
+Initialize: (w, hold , htemp , z δ , p, h, z, z̄) ← (0, · · · , 0), (v δ , v old ) = (0, 0), β ← ln(αinit ) ∈ Rn
+while alive do
+          P ϕ, γ, and r
+    Receive
+    v ← ϕ[i]̸=0 w[i]ϕ[i]
+    δ ′ ← r + γv − v old
+    for z[i] ̸= 0 do
+        δ w [i] ← δ ′ z[i] − z δ [i]v δ
+        w[i] ← w[i] + δ w [i]
+        β[i] ← β[i] + eβ[i]θ +ϵ δ ′ p[i]
+        hold [i] ← h[i]
+        h[i] ← htemp [i]
+        htemp [i] ← h[i] + δ ′ z̄[i] − z δ [i]v δ
+        z δ [i] = 0
+        (z[i], p[i], z̄[i]) ← (γλz[i], γλp[i], γλz̄[i])
+    vδ ←P 0
+    T ← ϕ[i]̸=0 z[i]ϕ[i]
+    for ϕ[i] ̸= 0 do
+       v δ ← v δ + δ w [i]ϕ[i]
+       z δ [i] ← eβ[i] ϕ[i]
+       z[i] ← z[i] + z δ [i](1 − T )
+       p[i] ← p[i] + ϕ[i]h[i]
+       z̄[i] ← z̄[i] + z δ [i] [1 − T − ϕ[i]z̄[i]]        
+       htemp [i] ← htemp [i] − hold [i]ϕ[i] z[i] − z δ [i] − h[i]z δ [i]ϕ[i]
+    v old ← v
+
+
+                                              def
+                                          δ ′ t = rt + γvt−1,t − vt−2,t−1 .                                        (24)
+The weight update for True Online TD(λ) (Van Seijen et al., 2016) is:
+
+                     wt [i] = wt−1 [i] + δ ′ t zt−1 [i] − eβt−1 [i] (vt−1,t−1 − vt−2,t−1 )ϕt−1 [i],                (25)
+RLJ | RLC 2024
+
+
+where zt−2 [i] is updated as:
+
+                                       zt [i] = γλzt−1 [i] + eβt [i] ϕt [i] − eβt [i] ϕt [i]Tt .                            (26)
+The term Tt is defined as:
+                                                                   n
+                                                        def
+                                                                   X
+                                                     Tt = γλ               zt−1 [i]ϕt [i].                                  (27)
+                                                                   i=1
+
+
+We define ∂wt [i]
+          ∂β[i] as ht [i]. Then, we can expand ht [i] recursively as:
+
+                     ∂wt [i]
+          ht [i] =
+                     ∂β[i]
+                                                                                              
+                 ∂wt−1 [i] δ(δ ′ t zt−1 [i])               ∂ eβt−1 [i] (vt−1,t−1 − vt−2,t−1 )
+               =            +                 − ϕt−1 [i]
+                   ∂β[i]           ∂β[i]                                  ∂β[i]                                             (28)
+                                     ∂δ ′ t        ∂zt−1 [i]                     ∂(vt−1,t−1 − vt−2,t−1 )
+               = ht−1 [i] + zt−1 [i]        + δ′ t           − ϕt−1 [i]eβt−1 [i]
+                                     ∂β[i]          ∂β[i]                                ∂β[i]
+               − ϕt−1 [i](vt−1,t−1 − vt−2,t−1 )eβt−1 [i] .
+Using the IDBD approximation again, we can simplify the gradient as:
+                           ∂(δ ′ t )        ∂zt−1 [i]
+ ht [i] ≈ ht−1 [i] + zt−1 [i]        + δ′ t           − ϕt−1 [i]eβt−1 [i] (ht−1 [i]ϕt−1 [i] − ht−2 [i]ϕt−1 [i])
+                           ∂β[i]             ∂β[i]                                                              (29)
+       − ϕt−1 [i](vt−1,t−1 − vt−2,t−1 )eβt−1 [i] .
+                     ′
+             ∂δ t
+The gradient ∂β[i] can be computed using the same approximation as IDBD as:
+                                      Pn                  Pn
+                    ∂δ ′ t   ∂(rt + γ j=1 wt−1 [j]ϕt [j] − j=1 wt−2 [j]ϕt−1 [j])
+                           =
+                    ∂β[i]                          ∂β[i]                                                                    (30)
+                           ≈ −ht−2 [i]ϕt−1 [i].
+
+Finally, let us define z̄t [i] as ∂z t [i]
+                                  ∂β[i] . Then:
+
+                                      ∂                                              
+                         z̄t [i] =         γλet−1 + eβt [i] ϕt [i] − eβt [i] ϕt [i]Tt
+                                     ∂β[i]
+                                                                                                            ∂Tt
+                               = γλz̄t−1 [i] + eβt [i] ϕt [i] − eβt [i] ϕt [i]Tt − eβt [i] ϕt [i]                           (31)
+                                                                                                           ∂β[i]
+                                                    βt [i]                βt [i]                βt [i]        2
+                               ≈ γλz̄t−1 [i] + e             ϕt [i] − e            ϕt [i]Tt − γλe        ϕt [i] z̄t−1 [i]
+                                                    βt [i]
+                               = γλz̄t−1 [i] + e             ϕt [i] (1 − Tt − γλϕt [i]z̄t−1 [i]) .
+
+The final ht [i] update is:
+                         ht [i] ≈ ht−1 [i] − zt−1 [i]ht−2 [i]ϕt−1 [i]
+                                + δ ′ t z̄t−1 [i] − ϕt−1 [i]eβt−1 [i] (ht−1 [i]ϕt−1 [i] − ht−2 [i]ϕt−1 [i])
+                                − ϕt−1 [i](vt−1,t−1 − vt−2,t−1 )eβt−1 [i] .
+                                                                                                                          (32)
+                                = ht−1 [i] − ht−2 [i]ϕt−1 [i] zt−1 [i] − eβt−1 [i] ϕt−1 [i]
+                                + δ ′ t z̄t−1 [i] − ϕt−1 [i]eβt−1 [i] ht−1 [i]ϕt−1 [i]
+                                − ϕt−1 [i](vt−1,t−1 − vt−2,t−1 )eβt−1 [i] .
+
+The rest of the derivation is the same as TD(λ) with step-size optimization. The pseudocode for
+True Online TD(λ) with step-size optimization is given in Algorithm 3.
+RLJ | RLC 2024
+
+
+
+Algorithm 4: TD(λ) with the Overshoot Bound
+Parameters: α, λ
+Initialize: w ← 0 ∈ Rn , z ← 0 ∈ Rn , (v old = 0
+while alive do
+          P ϕ, γ, and r
+    Receive
+    v ← ϕ[i]̸=0 w[i]ϕ[i]
+    δ ← r + γv − v old
+    for zi ̸= 0 do
+         w[i] ← w[i] + δz[i]; z[i] ← γλz[i];
+          P             2
+    τ ← ϕ[i]̸=0 αϕ[i]
+    for ϕi ̸= 0 do
+         z[i] ← z[i] + min(1, τ1 )αϕ[i]
+    v old ← ϕ[i]̸=0 w[i]ϕ[i]
+              P
+
+
+
+B     Derivation of the Overshoot Bound
+If we know the update rule for the parameters, we can derive a simpler expression for τ . Consider
+the case of linear regression when the weights are updated using stochastic gradient descent and the
+gradient is computed for the squared loss i.e.,
+                                               n
+                                                                !2
+                                     1    ∗
+                                             X
+                                        yt −      wt−1 [i]ϕt [i] .                              (33)
+                                     2        i=0
+
+The weight update for the ith component of the parameter vector is:
+                                            wt [i] = wt−1 [i] + α[i]ϕt [i]δt ,                          (34)
+where δt is the prediction error. The correction ratio can be simplified as:
+                                                Pn                           Pn
+                                          (yt∗ − i=1 wt [i]ϕt [i]) − (yt∗ − i=1 wt+1 [i]ϕt [i])
+                                       τ=                       Pn
+                                                        (yt∗ − i=1 wt [i]ϕt [i])
+                         n
+                                       !         n                         n
+                        X                       X                         X
+                   ∗                        ∗                        ∗
+         =⇒ τ yt −         wt [i]ϕt [i] = (yt −    wt [i]ϕt [i]) − (yt −      wt+1 [i]ϕt [i])
+                           i=1                               i=1                             i=1
+                           n
+                                            !          n                    n
+                           X                           X                    X
+               τ   yt∗ −         wt [i]ϕt [i]    =−          wt [i]ϕt [i] +   (wt [i] + αδϕ[i])ϕt [i]
+                           i=1                         i=1                   i=1
+                            n
+                                            !        n
+                           X                         X
+               τ   yt∗ −         wt [i]ϕt [i]    =         αδϕ[i]2                                      (35)
+                           i=1                       i=1
+                            n
+                                            !          n
+                           X                          X
+               τ   yt∗ −         wt [i]ϕt [i]    =δ         αϕ[i]2
+                           i=1                        i=1
+                            n
+                                            !                n                     n
+                           X                                 X                     X
+               τ   yt∗ −         wt [i]ϕt [i]    = (yt∗ −          wt [i]ϕt [i])         αϕ[i]2
+                           i=1                               i=1                   i=1
+                                                     n
+                                                     X
+                                                τ=         αϕ[i]2 .
+                                                     i=1
+
+
+B.1   Bound on the Correction Ratio for Stability
+
+A general and sensible inductive bias in a learning mechanism is that an update to the parameters
+of an agent on a given sample should not worsen the prediction on the same sample. If the target
+RLJ | RLC 2024
+
+
+for a given sample is y and the agent’s prediction is 0.5y, then after the update the prediction on
+the same sample should be closer to y than before—between 0.5y and y. 2
+This inductive bias can be implemented as a constraint on the update rule. The loss for our linear
+learner is:                                                  !2
+                                            n
+                                  1    ∗
+                                           X
+                                     yt −      wt−1 [i]ϕt [i] .                               (36)
+                                  2        i=1
+The weight update for the ith parameter is
+                                            wt [i] = wt−1 [i] + αϕt [i]δt .                                       (37)
+We can measure the change in error after the update on a sample as:
+                              n
+                                              !2          n
+                                                                        !2
+                             X                          X
+                       yt∗ −    wt−1 [i]ϕt [i] − yt∗ −      wt [i]ϕt [i] .                                        (38)
+                                    i=1                                   i=1
+
+This quantity should be positive to minimize the error. This is equivalent to:
+           n
+                          !2         n
+                                                      !2
+          X                         X
+      ∗                         ∗
+     yt −     wt [i]ϕt [i] − yt −      wt+1 [i]ϕt [i]    >0
+            i=1                             i=1
+                                             Xn                                    n
+                                                                                   X
+                            Case 1: yt∗ −         wt [i]ϕt [i] ≥ 0 and yt∗ −             wt+1 [i]ϕt [i] ≥ 0
+                                            i=1                                    i=1
+                                                  n
+                                                  X                             n
+                                                                                X
+                                    =⇒ yt∗ −            wt [i]ϕt [i] > yt∗ −          wt+1 [i]ϕt [i] ≥ 0
+                                                  i=1                           i=1
+                                                  Xn                     n
+                                                                         X
+                                                        wt [i]ϕt [i] <         wt+1 [i]ϕt [i] ≤ y
+                                                  i=1                    i=1
+                                                                                                                  (39)
+                                                  Xn                     Xn
+                                                        wt [i]ϕt [i] <         (wt [i] + αϕt [i]δ) ϕt [i] ≤ y
+                                                  i=1                    i=1
+                                                                         Xn                      n
+                                                                                                 X
+                                                                                αϕt [i]2 δ ≤ y −
+                                                                                          
+                                                                 0<                                wt [i]ϕt [i]
+                                                                         i=1                        i=1
+                                                                           n
+                                                                           X
+                                                                 0 < δt          αϕt [i]2 ≤ δt
+                                                                           i=1
+                                                                         n
+                                                                         X
+                                                                 0<            αϕt [i]2 ≤ 1.
+                                                                         i=1
+                                      n
+                                      X                                    n
+                                                                           X
+                      Case 2: yt∗ −         wt [i]ϕt [i] < 0 and yt∗ −            wt+1 [i]ϕt [i] < 0
+                                      i=1                                  i=1
+                                            n
+                                            X                              Xn
+                        =⇒    0 < −yt∗ +          wt [i]ϕt [i] ≥ −yt∗ +          wt+1 [i]ϕt [i]
+                                            i=1                            i=1                                    (40)
+                                               n
+                                               X            2
+                                   =⇒ 1 ≤            αϕt [i] < 0.
+                                               i=1
+                                       =⇒ 1 ≤ τt < 0.
+        ∗
+           Pn                       ∗
+                                       Pn
+When yt − i=1 wt [i]ϕt [i] > 0 and yt − i=1 wt+1 [i]ϕt [i] < 0 (or vice-versa) implies that the learner
+would overshoot the target after the update. We ignore that case because we want the prediction
+after the update to never overshoot the target.
+   2 A more general constraint is that the prediction after the update should be in the between 0.5y and 1.5y, but we
+
+limit ourselves to never overshooting in this work.
+RLJ | RLC 2024
+
+
+
+Algorithm 5: Linear Regression with the Learning-rate Bound
+Parameters: α
+Initialize: w ← 0 ∈ Rn
+while alive do
+    Receive ϕ,Pand y ∗
+    δ ← y ∗ − ϕ[i]̸=0 w[i]ϕ[i]
+          Pn
+    τ ← i=1 α[i]ϕ[i]2
+    for ϕ[i] ̸= 0 do
+        w[i] ← w[i] + min(1, τ1 )α[i]δϕ[i];
+
+
+
+
+Algorithm 6: True Online TD(λ) with the Overshoot Bound
+Parameters: η = 0.5, αinit = 10−7 , λ, γ, θ
+Initialize: w, z δ , z ← 0 ∈ Rn ; (v δ , v old ) = (0, 0)
+while alive do
+          P ϕ, γ, and r
+    Receive
+    v ← ϕ[i]̸=0 w[i]ϕ[i]
+    δ ′ ← r + γv − v old
+    for z[i] ̸= 0 do
+        δ w [i] ← δ ′ z[i] − z δ [i]v δ
+        w[i] ← w[i] + δ w [i] z δ [i] = 0
+        z[i] ← γλz[i]
+    vδ ← 0
+         P              2
+    τ ← ϕ[i]̸=0 αϕ[i]
+          P
+    T ← ϕ[i]̸=0 z[i]ϕ[i]
+    for ϕ[i] ̸= 0 do
+       v δ ← v δ + δ w [i]ϕ[i]
+       z δ [i] ← min(1, τ1 )αϕ[i]
+       z[i] ← z[i] + z δ [i](1 − T )
+    v old ← v
+
+
+
+
+Forcing 0 < τ ≤ 1 for every update guarantees that all update reduce the prediction error and the
+prediction after the update does not overshoot the target. This bound can easily be implemented for
+linear regression by setting step-size of the update to be min( Pn α
+                                                                   α ϕ [i]2
+                                                                            , αt ) at every time step as
+                                                                        t   t
+                                                                  i=1
+shown in Algorithm 5. AutoStep (Mahmood, 2012) used a similar bound to make linear regression
+robust. Our contribution is extending this bound to TD learning.
+Van Siejen et al. (2016) and Van Hasselt and Sutton (2015) showed that if we scale the increment to
+eligibility vector by the step-size parameter and omit the step-size parameter in the weight update,
+we end up with an algorithm that has different step-size parameter for different updates for the
+λ-return target. Their analysis works for TD learning with per-feature step-size parameters as well.
+Their analysis provides a way of implementing the overshoot bound for TD learning. We can limit
+the update to the eligibility vector similar to the way we limited the update to the weights in
+Algorithm 5.
+RLJ | RLC 2024
+
+
+
+Algorithm 7: True Online TD(λ) with the Overshoot Bound and Step-size Decay
+Parameters: η = 0.5, αinit = 10−7 , ϵ = 0.99, λ, γ, θ
+Initialize: w, z δ , z ← 0 ∈ Rn ; (v δ , v old ) = (0, 0)
+while alive do
+          P ϕ, γ, and r
+    Receive
+    v ← ϕ[i]̸=0 w[i]ϕ[i]
+    δ ′ ← r + γv − v old
+    for z[i] ̸= 0 do
+        δ w [i] ← δ ′ z[i] − z δ [i]v δ
+        w[i] ← w[i] + δ w [i] z δ [i] = 0
+        z[i] ← γλz[i]
+    vδ ← 0
+         Pn             2
+    τ ← Pi=0 α[i]ϕ[i]
+    T ← ϕ[i]̸=0 z[i]ϕ[i]
+    for ϕ[i] ̸= 0 do
+       v δ ← v δ + δ w [i]ϕ[i]
+       z δ [i] ← min(1, τ1 )αϕ[i]
+       z[i] ← z[i] + z δ [i](1 − T )
+       if τ > 0 then
+                             2
+            α[i] ← α[i]ϵϕ[i]
+    v old ← v
+
+
+
+C     Credit Assignment to Features by SwiftTD
+
+We visualize how much credit SwiftTD assigned to different pixel locations in different games. To
+do so, we define a quantity that captures lifetime credit received by the ith feature as:
+                                                       T
+                                                       X
+                                          CreditTi =         eβt [i] ϕt [i]2 ,                   (41)
+                                                       t=1
+
+
+where ϕt [i] and βt [i] are the ith feature and step-size parameter at time t, respectively. CreditTi
+measures credit the ith feature was willing to accept.
+We run an experiment with SwiftTD where the initial value of the step-size parameters is very small
+(10−8 ) and all the credit received by features is because the step-size optimization increase their
+step-size parameters.
+For visualizing, we remove the components of the CreditT vector associated with features for
+previous action and reward. After removing them, we get a vector with 201,600 components. We
+reshape this vector to a 105 x 80 x 24 tensor and sum over the third dimension to get a 105 x 80
+matrix. Finally, we visualize this matrix in Figure 9. SwiftTD assigned credit to meaningful aspects
+of the game that are predictive of rewards and returns. For example, in Pong, it assigned credit to
+trajectories of the ball. In MsPacman, it assigned credit to the dots and the enemies.
+
+D     Hyperparameter Sweeps
+
+For both SwiftTD and True Online TD(λ), we swept over the hyperparameters as shown in Ta-
+ble 1. We use the same hyperparameters for both the linear function approximation and the neural
+network experiments. The experiments with LFA are completely deterministic and do not require
+multiple runs. The experiment results with convolutional networks are stochastic due to the random
+RLJ | RLC 2024
+
+
+         Pong                        Pooyan                 Seaquest                Freeway
+                         4
+
+
+
+
+                         2
+
+
+
+
+                         0
+
+
+
+
+       MsPacman                      Atlantis                 Hero               SpaceInvaders
+                         5
+
+
+
+
+                         3
+
+
+
+
+                         1
+
+
+
+
+                         -1
+
+
+
+
+Figure 9: Visualizing the amount of credit assigned to each pixel by SwiftTD over the lifetime of the
+agent. The color map is in log space. We see that SwiftTD assigned credit to meaningful aspects
+of the game. For example, in Pong, it assigned credit to trajectories of the ball. In MsPacman, it
+assigned credit to the dots and the enemies. In SpaceInvaders, it assigned credit to the locations of
+enemies, bullets, and the UFO that passes at the top.
+
+
+initialization of the weights. For statistical significance, we do a hyperparameter sweep with 5 runs
+for each configuration. We then find the best configuration, and do an additional 15 runs to report
+the results.
+
+    Symbol                    Description              Algorithm                 Values
+       eβ                Step-size vector                SwiftTD            0.0001, 0.00001
+       eβ                Step-size scalar           True Online TD(λ)    3e−1 , 1e−1 , 3e−2 , 1e−2 ,
+                                                                          3e−3 , 1e−3 , 3e−4 , 1e−4
+                                                                          3e−5 , 1e−5 , 3e−6 , 1e−6
+      αnn         Scalar step-size of the kernels         Both           1e−1 , 1e−2 , 1e−3 , 1e−4 ,
+       λ          Compound return parameter              SwiftTD        0.95, 0.90, 0.80, 0.50, 0.0
+       λ          Compound return parameter         True Online TD(λ)   0.95, 0.90, 0.80, 0.50, 0.0
+       θ                  Meta step-size                 SwiftTD            1e−2 , 1e−3 , 1e−4
+       η              Max correction ratio               SwiftTD                  1.0, 0.5
+       ϵ                   Decay factor                  SwiftTD                  0.9, 0.8
+
+Table 1: Hyper-parameters used in the experiments. Note that the number of configurations for
+SwiftTD and True Online TD(λ) are the same. This is achieved by doing a much more fine-grained
+search for the step-size parameter of True Online TD(λ).
+
+
+
+E    Step-size Optimization With and Without the Semi-gradient
+     Assumption
+We used the semi-gradient assumption when deriving the meta-gradient for step-size optimization for
+both TD(λ) and True Online TD(λ). Intuitively, the semi-gradient version of the algorithm makes
+sense as both the step-size and the parameters are being optimized towards the same objective.
+However, one can argue that while semi-gradient makes sense for updating the parameters, it’s better
+to optimize the step-size using the full-gradient. Conveniently, both versions can be implemented
+using traces and as a sanity check we compare the performance of TD(λ) with semi-gradient step-size
+RLJ | RLC 2024
+
+
+
+
+                                            Full gradient step-size adaptation
+                       Semi-gradient
+
+ Normalized
+  lifetime
+     error
+
+
+
+
+Figure 10: We compared TD(λ) with semi-gradient step-size optimization and TD(λ) with full-
+gradient step-size optimization. On average, semi-gradient performed better. In some environments,
+semi-gradient achieved less than half the error of full-gradient whereas even in the worst case of
+Atlantis, full gradient was only 20% better than semi-gradient.
+
+
+optimization and TD(λ) with full-gradient step-size optimization in Figure 10. The results support
+the claim that the semi-gradient version is the better choice.
+

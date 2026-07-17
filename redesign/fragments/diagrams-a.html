@@ -1,0 +1,381 @@
+<!-- Shared diagram language for paper-01 through paper-06. Copy this style block once. -->
+<style>
+  .mechanism-v2 {
+    --dv-ink: var(--ink, #221f18);
+    --dv-muted: var(--muted, #5e5747);
+    --dv-faint: var(--faint, #7b7463);
+    --dv-line: var(--line, #d6cdb8);
+    --dv-line-strong: var(--line-strong, #b1a78f);
+    --dv-surface: var(--surface, #f9f5ea);
+    --dv-accent: #a26b18;
+    --dv-accent-wash: color-mix(in srgb, #a26b18 8%, transparent);
+    min-height: 0;
+    margin: 0;
+    padding: 1rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--dv-line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--dv-ink);
+  }
+
+  html[data-theme="dark"] .mechanism-v2 {
+    --dv-accent: #f0b35a;
+    --dv-accent-wash: color-mix(in srgb, #f0b35a 10%, transparent);
+  }
+
+  .mechanism-v2 > figcaption {
+    margin: 0;
+    color: var(--dv-ink);
+    font-size: .9rem;
+    font-weight: 680;
+    letter-spacing: 0;
+    line-height: 1.3;
+    text-transform: none;
+  }
+
+  .mechanism-v2 .figure-orientation {
+    max-width: 64ch;
+    margin: .35rem 0 1rem;
+    color: var(--dv-muted);
+    font-size: .79rem;
+    line-height: 1.45;
+  }
+
+  .mechanism-v2 .diagram-canvas {
+    min-width: 0;
+    padding: .2rem 0;
+    font-size: .78rem;
+    line-height: 1.35;
+  }
+
+  .mechanism-v2 .diagram-node,
+  .mechanism-v2 .diagram-region {
+    border: 1px solid var(--dv-line-strong);
+    border-radius: 1px;
+    background: transparent;
+  }
+
+  .mechanism-v2 [data-state="active"],
+  .mechanism-v2 [data-state="plastic"] {
+    border-color: var(--dv-accent);
+    box-shadow: inset 3px 0 0 var(--dv-accent);
+  }
+
+  .mechanism-v2 [data-state="proposed"] { border-style: dashed; }
+
+  .mechanism-v2 [data-state="frozen"] {
+    background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--dv-line-strong) 28%, transparent) 7px 8px);
+  }
+
+  .mechanism-v2 .diagram-meta,
+  .mechanism-v2 .diagram-value,
+  .mechanism-v2 .diagram-key,
+  .mechanism-v2 .diagram-equation {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mechanism-v2 .diagram-meta {
+    color: var(--dv-faint);
+    font-size: .75rem;
+    font-weight: 650;
+  }
+
+  .mechanism-v2 .figure-boundary {
+    margin: 1rem 0 0;
+    padding: .7rem 0 0;
+    border-top: 1px solid var(--dv-line);
+    color: var(--dv-muted);
+    font-size: .75rem;
+    line-height: 1.45;
+  }
+
+  .mechanism-v2 .figure-boundary strong { color: var(--dv-ink); }
+
+  .mechanism-v2 .diagram-transcript {
+    margin-top: .75rem;
+    border-top: 1px solid var(--dv-line);
+    color: var(--dv-muted);
+    font-size: .75rem;
+  }
+
+  .mechanism-v2 .diagram-transcript summary {
+    min-height: 44px;
+    padding: .65rem 0;
+    color: var(--dv-ink);
+    font-weight: 650;
+  }
+
+  .mechanism-v2 .diagram-transcript p { margin: 0 0 .75rem; }
+
+  /* Paper 01: feature update lanes */
+  .dv-lanes { display: grid; gap: 0; border-top: 1px solid var(--dv-line-strong); }
+  .dv-lane {
+    display: grid;
+    grid-template-columns: minmax(5.2rem, .65fr) minmax(7.5rem, 1fr) minmax(7rem, 1.15fr) minmax(7rem, .9fr);
+    gap: .75rem;
+    align-items: center;
+    min-height: 4.25rem;
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--dv-line);
+  }
+  .dv-lane-head { min-height: auto; color: var(--dv-faint); font-size: .75rem; font-weight: 680; text-transform: uppercase; }
+  .dv-lane-name { font-weight: 680; }
+  .dv-signs { display: flex; gap: .35rem; }
+  .dv-signs span {
+    display: grid;
+    width: 1.65rem;
+    height: 1.65rem;
+    place-items: center;
+    border-bottom: 1px solid var(--dv-line-strong);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+  }
+  .dv-trace { display: grid; grid-template-columns: 3rem 1fr; gap: .55rem; align-items: center; color: var(--dv-muted); }
+  .dv-trace svg { width: 100%; height: 34px; overflow: visible; }
+  .dv-trace .axis { stroke: var(--dv-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .dv-trace .path { fill: none; stroke: var(--dv-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .dv-outcome { padding-left: .65rem; border-left: 2px solid var(--dv-accent); color: var(--dv-ink); font-weight: 680; }
+
+  /* Paper 02: proposed architecture chain */
+  .dv-oak-chain { display: grid; grid-template-columns: repeat(6, minmax(5rem, 1fr)); margin: 0; padding: 0; list-style: none; }
+  .dv-oak-stage { position: relative; min-width: 0; padding: 0 .5rem; border-left: 1px double var(--dv-line-strong); }
+  .dv-oak-stage:first-child { padding-left: 0; border-left: 0; }
+  .dv-oak-stage::after {
+    content: "";
+    position: absolute;
+    top: 1.55rem;
+    left: calc(100% - .35rem);
+    width: .7rem;
+    border-top: 1px dashed var(--dv-accent);
+  }
+  .dv-oak-stage:last-child::after { display: none; }
+  .dv-oak-node { min-height: 3.2rem; padding: .6rem; font-weight: 650; }
+  .dv-oak-proof { display: block; min-height: 2rem; margin-top: .45rem; color: var(--dv-faint); font-size: .75rem; line-height: 1.3; }
+  .dv-oak-legend { display: flex; gap: 1rem; margin-top: 1rem; color: var(--dv-muted); font-size: .75rem; }
+  .dv-oak-legend span { display: inline-flex; gap: .35rem; align-items: center; }
+  .dv-oak-legend i { display: inline-block; width: 1.4rem; border-top: 1px dashed var(--dv-accent); }
+  .dv-oak-legend i.solid { border-color: var(--dv-ink); border-style: solid; }
+
+  /* Paper 03: equal-budget small multiples */
+  .dv-budget-head { display: grid; grid-template-columns: 7rem 1fr auto; gap: .65rem; align-items: center; margin-bottom: .8rem; }
+  .dv-budget-track { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
+  .dv-budget-track i { height: .5rem; border: 1px solid var(--dv-line-strong); background: var(--dv-surface); }
+  .dv-budget-panels { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--dv-line-strong); border-bottom: 1px solid var(--dv-line-strong); }
+  .dv-budget-panel { min-width: 0; padding: .85rem 1rem .9rem 0; }
+  .dv-budget-panel + .dv-budget-panel { padding-left: 1rem; border-left: 1px solid var(--dv-line-strong); }
+  .dv-budget-panel h5 { margin: 0 0 .7rem; font-size: .78rem; }
+  .dv-capacity { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+  .dv-capacity span { height: 2.15rem; border: 1px solid var(--dv-line); background: var(--dv-surface); }
+  .dv-capacity .old { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--dv-line) 5px 6px); }
+  .dv-capacity .current { border-color: var(--dv-accent); box-shadow: inset 0 -3px 0 var(--dv-accent); }
+  .dv-capacity .replace { border-style: dashed; }
+  .dv-panel-note { margin: .65rem 0 0; color: var(--dv-muted); font-size: .75rem; }
+  .dv-order-tests { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 1rem; border: 1px solid var(--dv-line-strong); }
+  .dv-order-tests div { padding: .55rem .65rem; }
+  .dv-order-tests div + div { border-left: 1px solid var(--dv-line); }
+  .dv-order-tests strong { display: block; font-size: .75rem; }
+  .dv-order-tests span { color: var(--dv-faint); font-size: .75rem; }
+
+  /* Paper 04: temporal difference rails */
+  .dv-td-timeline { display: grid; grid-template-columns: 1fr 2rem 1fr 2rem 1fr; align-items: stretch; margin: 0; padding: 0; list-style: none; }
+  .dv-td-event { min-height: 4rem; padding: .65rem; }
+  .dv-td-event strong { display: block; font-size: .76rem; }
+  .dv-td-event span { color: var(--dv-muted); font-size: .75rem; }
+  .dv-arrow { position: relative; align-self: center; height: 1px; background: var(--dv-line-strong); }
+  .dv-arrow::after { content: ""; position: absolute; right: 0; top: -3px; width: 6px; height: 6px; border-top: 1px solid var(--dv-line-strong); border-right: 1px solid var(--dv-line-strong); transform: rotate(45deg); }
+  .dv-td-equation { margin: .7rem 0; padding: .55rem .7rem; border-left: 2px solid var(--dv-accent); background: var(--dv-accent-wash); }
+  .dv-td-equation strong { display: block; margin-bottom: .15rem; font: 650 .75rem ui-sans-serif, sans-serif; }
+  .dv-td-rail { display: grid; grid-template-columns: 7rem 1fr; gap: .75rem; align-items: center; padding: .65rem 0; border-top: 1px solid var(--dv-line); border-bottom: 1px solid var(--dv-line); }
+  .dv-td-credits { display: flex; align-items: center; gap: .3rem; }
+  .dv-td-credit { flex: 1; height: .65rem; border-bottom: 1px solid var(--dv-ink); opacity: .35; }
+  .dv-td-credit:nth-child(2) { opacity: .58; }
+  .dv-td-credit:nth-child(3) { border-color: var(--dv-accent); opacity: 1; }
+  .dv-td-registers { display: grid; grid-template-columns: 1fr 1fr; margin-top: .75rem; border: 1px solid var(--dv-line-strong); }
+  .dv-td-registers div { padding: .55rem .65rem; }
+  .dv-td-registers div + div { border-left: 1px solid var(--dv-line); }
+
+  /* Paper 05: aligned traces */
+  .dv-scale-head { display: grid; grid-template-columns: 5rem 1fr 5.5rem; gap: .75rem; align-items: end; color: var(--dv-faint); font-size: .75rem; }
+  .dv-ruler { display: flex; justify-content: space-between; padding-top: .2rem; border-top: 1px solid var(--dv-line-strong); }
+  .dv-feature-strip { display: grid; grid-template-columns: 5rem 1fr 5.5rem; gap: .75rem; align-items: center; min-height: 3.8rem; border-bottom: 1px solid var(--dv-line); }
+  .dv-feature-strip:first-of-type { border-top: 1px solid var(--dv-line); }
+  .dv-feature-strip strong { font-size: .75rem; }
+  .dv-feature-strip svg { width: 100%; height: 38px; }
+  .dv-feature-strip .zero { stroke: var(--dv-line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .dv-feature-strip .trace { fill: none; stroke: var(--dv-ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .dv-feature-strip .point { fill: var(--dv-accent); }
+  .dv-alpha { padding-left: .55rem; border-left: 2px solid var(--dv-accent); color: var(--dv-ink); font-weight: 700; }
+  .dv-scale-warning { display: grid; grid-template-columns: 5rem 1fr 5.5rem; gap: .75rem; margin-top: .75rem; color: var(--dv-faint); font-size: .75rem; }
+  .dv-scale-warning .dv-ruler { opacity: .62; }
+
+  /* Paper 06: frozen and plastic columns */
+  .dv-ccn-input { position: relative; margin-bottom: .8rem; padding: .45rem .6rem; border-bottom: 2px solid var(--dv-line-strong); font-weight: 650; }
+  .dv-ccn-columns { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 1rem; align-items: stretch; }
+  .dv-ccn-column { position: relative; min-height: 8.5rem; padding: .75rem; }
+  .dv-ccn-column h5 { margin: 0; font-size: .77rem; }
+  .dv-ccn-column p { margin: .35rem 0 0; color: var(--dv-muted); font-size: .75rem; }
+  .dv-recurrence { position: absolute; right: .65rem; bottom: .65rem; width: 2.2rem; height: 1.5rem; border: 1px solid var(--dv-line-strong); border-left-style: dashed; }
+  .dv-recurrence::after { content: "loop"; position: absolute; right: 2.45rem; top: .05rem; color: var(--dv-faint); font: .75rem ui-monospace, monospace; }
+  .dv-sensitivity-rail { position: absolute; top: .55rem; right: .45rem; bottom: .55rem; width: .28rem; background: var(--dv-accent); }
+  .dv-ccn-plastic { padding-right: 1.4rem; }
+  .dv-ccn-feed { margin: .75rem 0; padding: .45rem 0; border-top: 1px dashed var(--dv-accent); border-bottom: 1px dashed var(--dv-accent); color: var(--dv-muted); font-size: .75rem; text-align: center; }
+  .dv-derivative-boundary { padding: .55rem .7rem; border-left: 3px double var(--dv-accent); border-right: 3px double var(--dv-accent); color: var(--dv-ink); font-size: .75rem; }
+  .dv-omitted { margin-top: .45rem; color: var(--dv-faint); font-size: .75rem; }
+
+  @media (max-width: 700px) {
+    .dv-lane-head { display: none; }
+    .dv-lane { grid-template-columns: 1fr 1.6fr; gap: .55rem .75rem; }
+    .dv-trace { grid-column: 1 / -1; }
+    .dv-outcome { grid-column: 2; grid-row: 1; justify-self: end; }
+    .dv-oak-chain { grid-template-columns: 1fr; gap: .75rem; }
+    .dv-oak-stage { padding: 0 0 .75rem; border-left: 0; border-bottom: 1px double var(--dv-line-strong); }
+    .dv-oak-stage::after { top: auto; left: .75rem; bottom: -.75rem; width: 0; height: .75rem; border-top: 0; border-left: 1px dashed var(--dv-accent); }
+    .dv-budget-panels { grid-template-columns: 1fr; }
+    .dv-budget-panel { padding: .85rem 0; }
+    .dv-budget-panel + .dv-budget-panel { padding: .85rem 0; border-top: 1px solid var(--dv-line-strong); border-left: 0; }
+    .dv-order-tests { grid-template-columns: 1fr; }
+    .dv-order-tests div + div { border-top: 1px solid var(--dv-line); border-left: 0; }
+    .dv-td-timeline { grid-template-columns: 1fr; gap: .45rem; }
+    .dv-arrow { justify-self: center; width: 1px; height: 1.1rem; }
+    .dv-arrow::after { right: -3px; top: auto; bottom: 0; transform: rotate(135deg); }
+    .dv-td-registers { grid-template-columns: 1fr; }
+    .dv-td-registers div + div { border-top: 1px solid var(--dv-line); border-left: 0; }
+    .dv-ccn-columns { grid-template-columns: 1fr; }
+    .dv-ccn-column { min-height: 6.5rem; }
+    .dv-ccn-feed { text-align: left; }
+  }
+
+  @media (max-width: 460px) {
+    .dv-scale-head,
+    .dv-feature-strip,
+    .dv-scale-warning { grid-template-columns: 4.4rem 1fr; }
+    .dv-scale-head > :last-child,
+    .dv-scale-warning > :last-child { display: none; }
+    .dv-alpha { grid-column: 2; }
+    .dv-budget-head { grid-template-columns: 1fr auto; }
+    .dv-budget-track { grid-column: 1 / -1; grid-row: 2; }
+  }
+
+  @media print {
+    .mechanism-v2 [data-state="frozen"] { background-image: repeating-linear-gradient(135deg, transparent 0 7px, #777 7px 8px); }
+    .mechanism-v2 .diagram-transcript { display: none; }
+  }
+</style>
+
+<!-- paper-01 -->
+<figure class="mechanism mechanism-v2" data-paper="paper-01">
+  <figcaption>How update agreement changes plasticity</figcaption>
+  <p class="figure-orientation">Read each feature across time. Persistent direction raises its step size; reversals lower it.</p>
+  <div class="diagram-canvas dv-lanes" aria-label="Three feature lanes comparing signed updates, sensitivity traces, and resulting step-size changes">
+    <div class="dv-lane dv-lane-head" aria-hidden="true"><span>Feature</span><span>Recent updates</span><span>Sensitivity trace</span><span>Result</span></div>
+    <div class="dv-lane">
+      <span class="dv-lane-name">Feature A</span>
+      <span class="dv-signs" aria-label="plus, plus, plus, plus"><span>+</span><span>+</span><span>+</span><span>+</span></span>
+      <span class="dv-trace"><span>positive</span><svg viewBox="0 0 120 34" aria-hidden="true"><path class="axis" d="M0 18H120"/><path class="path" d="M0 16L25 13L50 11L76 8L100 7L120 5"/></svg></span>
+      <span class="dv-outcome diagram-value">alpha up</span>
+    </div>
+    <div class="dv-lane">
+      <span class="dv-lane-name">Feature B</span>
+      <span class="dv-signs" aria-label="plus, minus, plus, minus"><span>+</span><span>−</span><span>+</span><span>−</span></span>
+      <span class="dv-trace"><span>crosses zero</span><svg viewBox="0 0 120 34" aria-hidden="true"><path class="axis" d="M0 18H120"/><path class="path" d="M0 8L24 28L48 9L72 27L96 10L120 25"/></svg></span>
+      <span class="dv-outcome diagram-value">alpha down</span>
+    </div>
+    <div class="dv-lane">
+      <span class="dv-lane-name">Feature C</span>
+      <span class="dv-signs" aria-label="minus, minus, minus, minus"><span>−</span><span>−</span><span>−</span><span>−</span></span>
+      <span class="dv-trace"><span>negative</span><svg viewBox="0 0 120 34" aria-hidden="true"><path class="axis" d="M0 18H120"/><path class="path" d="M0 20L25 23L50 25L76 27L100 28L120 30"/></svg></span>
+      <span class="dv-outcome diagram-value">alpha up</span>
+    </div>
+  </div>
+  <p class="figure-boundary"><strong>What this does not establish:</strong> Update agreement is optimizer consistency. It is not proof of semantic relevance or causal credit.</p>
+  <details class="diagram-transcript"><summary>Diagram transcript</summary><p>Features A and C keep updating in one direction, so their sensitivity traces remain on one side of zero and alpha increases. Feature B alternates direction, its trace crosses zero repeatedly, and alpha decreases.</p></details>
+</figure>
+
+<!-- paper-02 -->
+<figure class="mechanism mechanism-v2" data-paper="paper-02">
+  <figcaption>Why the OaK components remain separate claims</figcaption>
+  <p class="figure-orientation">Each component has a research lineage. The dashed transitions are the untested integrated architecture.</p>
+  <div class="diagram-canvas">
+    <ol class="dv-oak-chain" aria-label="Proposed OaK chain from experience to planning">
+      <li class="dv-oak-stage"><div class="diagram-node dv-oak-node">Experience</div><span class="dv-oak-proof">observed stream</span></li>
+      <li class="dv-oak-stage"><div class="diagram-node dv-oak-node">State features</div><span class="dv-oak-proof">component work exists</span></li>
+      <li class="dv-oak-stage"><div class="diagram-node dv-oak-node">Subtask discovery</div><span class="dv-oak-proof">component work exists</span></li>
+      <li class="dv-oak-stage"><div class="diagram-node dv-oak-node">Option policy</div><span class="dv-oak-proof">component work exists</span></li>
+      <li class="dv-oak-stage"><div class="diagram-node dv-oak-node">Option model</div><span class="dv-oak-proof">component work exists</span></li>
+      <li class="dv-oak-stage"><div class="diagram-node dv-oak-node" data-state="proposed">Planning</div><span class="dv-oak-proof">end-to-end untested</span></li>
+    </ol>
+    <div class="dv-oak-legend" aria-label="Line legend"><span><i class="solid"></i> demonstrated component</span><span><i></i> proposed integration</span></div>
+  </div>
+  <p class="figure-boundary"><strong>Evidence break:</strong> No reviewed result validates the full path from state construction through learned options to planning.</p>
+  <details class="diagram-transcript"><summary>Diagram transcript</summary><p>The architecture proposes six linked stages. Research supports individual mechanisms at several stages, but every link in the combined chain remains a separate experimental claim.</p></details>
+</figure>
+
+<!-- paper-03 -->
+<figure class="mechanism mechanism-v2" data-paper="paper-03">
+  <figcaption>Equal capacity, different use of time</figcaption>
+  <p class="figure-orientation">Hold memory, latency, and tuning fixed. Change only how each method allocates capacity as regimes change.</p>
+  <div class="diagram-canvas">
+    <div class="dv-budget-head"><strong>Shared budget</strong><span class="dv-budget-track" aria-label="Ten equal capacity units"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="diagram-value">same bytes</span></div>
+    <div class="dv-budget-panels">
+      <section class="dv-budget-panel" aria-labelledby="static-budget-title"><h5 id="static-budget-title">Static summary</h5><div class="dv-capacity" aria-label="Capacity mixes older and current regimes"><span class="old"></span><span class="old"></span><span class="old"></span><span class="old"></span><span class="current"></span><span class="current"></span><span class="current"></span><span class="current"></span></div><p class="dv-panel-note">Older and current regimes remain mixed after capacity fills.</p></section>
+      <section class="dv-budget-panel" aria-labelledby="tracker-budget-title"><h5 id="tracker-budget-title">Continual tracker</h5><div class="dv-capacity" aria-label="Capacity replaces older entries with current regimes"><span class="replace"></span><span class="replace"></span><span class="current"></span><span class="current"></span><span class="current"></span><span class="current"></span><span class="current"></span><span class="current"></span></div><p class="dv-panel-note">Older entries decay or are replaced as the regime changes.</p></section>
+    </div>
+    <div class="dv-order-tests" aria-label="Temporal order tests"><div><strong>Chronological</strong><span>natural regime order</span></div><div><strong>Block shuffled</strong><span>local structure remains</span></div><div><strong>Fully shuffled</strong><span>time structure removed</span></div></div>
+  </div>
+  <p class="figure-boundary"><strong>Discriminating result:</strong> The hypothesis needs a method by temporal-order interaction. A tracker win in every order may be a generic cache effect.</p>
+  <details class="diagram-transcript"><summary>Diagram transcript</summary><p>Both methods receive equal capacity. The static summary retains a mixture of old and current regimes. The continual tracker replaces older entries. Testing three levels of shuffle reveals whether any advantage actually depends on temporal order.</p></details>
+</figure>
+
+<!-- paper-04 -->
+<figure class="mechanism mechanism-v2" data-paper="paper-04">
+  <figcaption>How temporal-difference credit moves</figcaption>
+  <p class="figure-orientation">Separate the observed transition, the bootstrapped target, backward credit, and the bounded adaptive correction.</p>
+  <div class="diagram-canvas">
+    <ol class="dv-td-timeline" aria-label="Timeline from current state through reward to next state">
+      <li class="diagram-node dv-td-event"><strong>State t</strong><span>predict V at t</span></li><li class="dv-arrow" aria-hidden="true"></li>
+      <li class="diagram-node dv-td-event" data-state="active"><strong>Reward at t+1</strong><span>observed transition signal</span></li><li class="dv-arrow" aria-hidden="true"></li>
+      <li class="diagram-node dv-td-event" data-state="proposed"><strong>State t+1</strong><span>bootstrap V at t+1</span></li>
+    </ol>
+    <div class="dv-td-equation diagram-equation"><strong>Bootstrapped prediction target</strong>delta = reward + gamma V(t+1) - V(t)</div>
+    <div class="dv-td-rail"><strong>Eligibility rail</strong><span class="dv-td-credits" aria-label="Earlier features receive fading credit, with the current correction strongest"><i class="dv-td-credit"></i><i class="dv-td-credit"></i><i class="dv-td-credit"></i></span></div>
+    <div class="dv-td-registers"><div><span class="diagram-meta">PER FEATURE</span><br><strong>adaptive alpha</strong></div><div><span class="diagram-meta">AGGREGATE</span><br><strong>correction cap</strong></div></div>
+  </div>
+  <p class="figure-boundary"><strong>Boundary:</strong> SwiftTD adapts prediction under a fixed stream. It does not identify missing outcomes, causal actions, or policy effects.</p>
+  <details class="diagram-transcript"><summary>Diagram transcript</summary><p>The next reward and bootstrapped next-state value form a temporal-difference error. Eligibility traces carry that error back to recently active features. SwiftTD adapts each feature's alpha while bounding the total same-sample correction.</p></details>
+</figure>
+
+<!-- paper-05 -->
+<figure class="mechanism mechanism-v2" data-paper="paper-05">
+  <figcaption>Why step-size adaptation depends on scale</figcaption>
+  <p class="figure-orientation">Compare update persistence on one shared zero line, then change the target scale and test the meta-step again.</p>
+  <div class="diagram-canvas">
+    <div class="dv-scale-head" aria-hidden="true"><span>Feature</span><span class="dv-ruler"><i>-1</i><i>0</i><i>+1</i></span><span>Result</span></div>
+    <div class="dv-feature-strip"><strong>Feature A</strong><svg viewBox="0 0 240 38" aria-hidden="true"><path class="zero" d="M0 19H240"/><path class="trace" d="M0 14L38 12L78 10L118 9L158 7L200 6L240 4"/><circle class="point" cx="240" cy="4" r="3"/></svg><span class="dv-alpha diagram-value">alpha up</span></div>
+    <div class="dv-feature-strip"><strong>Feature B</strong><svg viewBox="0 0 240 38" aria-hidden="true"><path class="zero" d="M0 19H240"/><path class="trace" d="M0 8L40 29L80 9L120 30L160 10L200 28L240 12"/><circle class="point" cx="240" cy="12" r="3"/></svg><span class="dv-alpha diagram-value">alpha down</span></div>
+    <div class="dv-feature-strip"><strong>Feature C</strong><svg viewBox="0 0 240 38" aria-hidden="true"><path class="zero" d="M0 19H240"/><path class="trace" d="M0 23L40 25L80 27L120 28L160 30L200 31L240 33"/><circle class="point" cx="240" cy="33" r="3"/></svg><span class="dv-alpha diagram-value">alpha up</span></div>
+    <div class="dv-scale-warning"><span>Scale test</span><span class="dv-ruler"><i>-100</i><i>0</i><i>+100</i></span><span>retune beta</span></div>
+  </div>
+  <p class="figure-boundary"><strong>What changes:</strong> The sign pattern can stay similar while raw magnitudes shift 100 times. Unnormalized meta-updates can then need radically different tuning.</p>
+  <details class="diagram-transcript"><summary>Diagram transcript</summary><p>Features A and C persist on one side of zero, so alpha increases. Feature B oscillates, so alpha decreases. A second ruler expands the same target scale by 100 times, exposing why the meta-step itself must be normalized or retuned.</p></details>
+</figure>
+
+<!-- paper-06 -->
+<figure class="mechanism mechanism-v2" data-paper="paper-06">
+  <figcaption>Exact credit inside a restricted plastic graph</figcaption>
+  <p class="figure-orientation">Older recurrent columns become fixed features. Exact sensitivity is tracked only inside the new plastic column.</p>
+  <div class="diagram-canvas">
+    <div class="dv-ccn-input">Shared input at time t</div>
+    <div class="dv-ccn-columns" aria-label="Two frozen recurrent columns feed a new plastic recurrent column">
+      <section class="diagram-region dv-ccn-column" data-state="frozen"><h5>Column 1</h5><p>fixed recurrent weights and state</p><span class="dv-recurrence" aria-hidden="true"></span></section>
+      <section class="diagram-region dv-ccn-column" data-state="frozen"><h5>Column 2</h5><p>fixed recurrent weights and state</p><span class="dv-recurrence" aria-hidden="true"></span></section>
+      <section class="diagram-region dv-ccn-column dv-ccn-plastic" data-state="plastic"><h5>New column</h5><p>recurrent weights update online</p><span class="dv-recurrence" aria-hidden="true"></span><span class="dv-sensitivity-rail" aria-hidden="true"></span></section>
+    </div>
+    <div class="dv-ccn-feed">Frozen features feed forward into the new column. Cross-column recurrence is not added.</div>
+    <div class="dv-derivative-boundary"><strong>Exact derivative path:</strong> current plastic column only</div>
+    <p class="dv-omitted">Omitted cross-column sensitivity buys tractability by restricting the function class.</p>
+  </div>
+  <p class="figure-boundary"><strong>Tradeoff:</strong> Exact online credit is preserved only because most of the graph is frozen and structurally excluded from the derivative.</p>
+  <details class="diagram-transcript"><summary>Diagram transcript</summary><p>All three columns receive the input stream and recur internally. Columns 1 and 2 are frozen and provide fixed feed-forward features. The new column remains plastic, and the exact sensitivity calculation is bounded to that active subgraph.</p></details>
+</figure>
